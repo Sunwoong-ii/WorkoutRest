@@ -7,15 +7,31 @@
   - 프로젝트 규칙: 이 프로젝트에만 있는 규칙. 특정 파일에만 해당하면 .claude/rules/project/에 paths를 달아 둔다
 -->
 
-이 앱이 무엇을 하는지 한두 문장으로 적는다.
+운동 세트 사이 휴식 시간을 재는 iOS 앱이다. 정해 둔 시간만큼 쉬는 고정 시간 휴식과, Apple Watch로 잰 심박수가 목표 BPM 아래로 내려오면 끝나는 BPM 휴식을 지원한다. Watch 앱은 이후에 붙인다.
 
 ## 구조
 
-- 주요 모듈·디렉터리와 역할을 적는다.
+- `WorkoutRest/`: iOS 앱 타깃. 의존성을 조립하고 Root 화면을 띄우는 일만 하고 얇게 유지한다.
+- `Packages/`: 로컬 SPM 패키지 `WorkoutRestModules`. 앱의 모듈은 모두 여기에 둔다.
+  - `Core`: 도메인을 모르는 공통 유틸 (Extension, Logger 등)
+  - `Domain`: Entity, Repository 계약, 여러 기능이나 iOS·Watch가 함께 쓰는 비즈니스 규칙
+  - `Data`: Repository 구현 (SwiftData, HealthKit, WatchConnectivity 등)
+  - `Feature/<이름>/Interface`, `Feature/<이름>/Impl`: 화면 기능
+- 아키텍처: Clean Architecture + Repository + TCA. DI는 swift-dependencies(`@Dependency`)로 한다.
 
 ## 프로젝트 규칙
 
-- 이 프로젝트에만 있는 규칙을 적는다.
+- 모듈 의존 방향 (Package.swift의 타깃 의존성으로 지킨다)
+  - App → Feature Impl, Data, Domain
+  - Feature Impl → 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
+  - Feature Interface → Domain
+  - Data → Domain, Core
+  - Domain → UI·저장소 프레임워크를 import하지 않는다
+  - Core → 다른 모듈에 의존하지 않는다
+- Interface/Impl 분리는 Feature에만 한다. Core·Domain·Data는 나누지 않는다.
+- Feature Impl끼리는 서로 의존하지 않는다. 화면 이동은 앱의 Root Reducer가 맡고, Feature는 `.delegate` 액션으로 바깥에 알린다.
+- Repository 계약은 Domain에 두고(`TestDependencyKey`), 실제 구현은 Data에 둔다(`DependencyKey`의 `liveValue`). Repository를 그대로 전달만 하는 UseCase는 만들지 않는다.
+- 작업은 작은 단계로 나누고, 단계마다 검증한 뒤 커밋한다. 커밋 메시지는 `<type>: 한국어 설명`으로 쓴다 (type: feat, fix, docs, chore, test, refactor).
 
 <!-- harness:begin — 이 아래는 하네스가 관리한다. 고칠 내용은 하네스 저장소의 template/AGENTS.md에 반영한다. -->
 
