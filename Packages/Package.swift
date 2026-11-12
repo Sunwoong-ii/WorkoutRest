@@ -7,6 +7,7 @@ import PackageDescription
 //  Feature Impl ────▶ 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
 //  Feature Interface ▶ Domain
 //  Data ────────────▶ Domain, Core
+//  Domain ──────────▶ UI·저장소 프레임워크 import 금지
 //  Core ────────────▶ 없음
 
 let package = Package(
@@ -17,11 +18,16 @@ let package = Package(
     ],
     products: [
         .library(name: "Core", targets: ["Core"]),
+        .library(name: "Domain", targets: ["Domain"]),
     ],
     targets: [
         .target(
             name: "Core",
             path: "Sources/Core"
+        ),
+        .target(
+            name: "Domain",
+            path: "Sources/Domain"
         ),
     ]
 )
