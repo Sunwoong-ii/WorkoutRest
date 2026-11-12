@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "generator": "xcodeproj",
+  "commands": {
+    "install": null,
+    "generate": null
+  },
+  "workspace": null,
+  "project": "WorkoutRest.xcodeproj",
+  "app": {
+    "scheme": "WorkoutRest",
+    "path": null,
+    "bundleId": "com.woong.WorkoutRest",
+    "unitTestTargets": [
+      "WorkoutRestTests"
+    ]
+  },
+  "destination": {
+    "simulator": "iPhone 18 Pro",
+    "os": "latest"
+  },
+  "modules": {
+    "manifest": "Package.swift",
+    "scheme": "WorkoutRestModules-Package",
+    "testsDir": "Tests"
+  },
+  "skipMacroValidation": false
+}
