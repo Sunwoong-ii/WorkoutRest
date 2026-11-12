@@ -19,6 +19,7 @@ let package = Package(
     products: [
         .library(name: "Core", targets: ["Core"]),
         .library(name: "Domain", targets: ["Domain"]),
+        .library(name: "Data", targets: ["Data"]),
     ],
     targets: [
         .target(
@@ -28,6 +29,11 @@ let package = Package(
         .target(
             name: "Domain",
             path: "Sources/Domain"
+        ),
+        .target(
+            name: "Data",
+            dependencies: ["Domain", "Core"],
+            path: "Sources/Data"
         ),
     ]
 )
