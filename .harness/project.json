@@ -21,7 +21,7 @@
   },
   "modules": {
     "manifest": "Package.swift",
-    "scheme": "WorkoutRestModules-Package",
+    "scheme": null,
     "testsDir": "Tests"
   },
   "skipMacroValidation": false
