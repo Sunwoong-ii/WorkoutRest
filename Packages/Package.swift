@@ -3,7 +3,7 @@ import PackageDescription
 
 // 모듈 의존 방향은 AGENTS.md의 "프로젝트 규칙"을 따른다.
 //
-//  App ─────────────▶ Feature Impl, Data, Domain
+//  App ─────────────▶ Feature Impl, Data, Domain, TCA
 //  Feature Impl ────▶ 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
 //  Feature Interface ▶ Domain
 //  Data ────────────▶ Domain, Core

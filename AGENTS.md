@@ -22,7 +22,7 @@
 ## 프로젝트 규칙
 
 - 모듈 의존 방향 (Package.swift의 타깃 의존성으로 지킨다)
-  - App → Feature Impl, Data, Domain
+  - App → Feature Impl, Data, Domain, TCA (Root Reducer와 Store를 만들기 위해)
   - Feature Impl → 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
   - Feature Interface → Domain
   - Data → Domain, Core
