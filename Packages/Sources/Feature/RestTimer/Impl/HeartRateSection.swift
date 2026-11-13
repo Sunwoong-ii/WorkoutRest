@@ -3,6 +3,7 @@ import SwiftUI
 /// 타이머 카드 안의 현재 심박수. Watch가 연결됐을 때만 보인다.
 struct HeartRateSection: View {
     let bpm: Int?
+    @ScaledMetric(relativeTo: .largeTitle) private var bpmFontSize: CGFloat = 44
 
     var body: some View {
         VStack(spacing: 8) {
@@ -12,7 +13,7 @@ struct HeartRateSection: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(bpm.map(String.init) ?? "--")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .font(.system(size: bpmFontSize, weight: .bold, design: .rounded))
                     .monospacedDigit()
                 Text("BPM")
                     .font(.title3.weight(.medium))

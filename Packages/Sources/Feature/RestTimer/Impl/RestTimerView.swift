@@ -4,6 +4,7 @@ import SwiftUI
 
 public struct RestTimerView: View {
     @Bindable var store: StoreOf<RestTimerFeature>
+    @ScaledMetric(relativeTo: .largeTitle) private var timeFontSize: CGFloat = 76
 
     public init(store: StoreOf<RestTimerFeature>) {
         self.store = store
@@ -60,8 +61,11 @@ public struct RestTimerView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(store.displayedTime.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2))))
-                .font(.system(size: 76, weight: .heavy, design: .rounded))
+                .font(.system(size: timeFontSize, weight: .heavy, design: .rounded))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityLabel(store.displayedTime.koreanText)
                 .accessibilityIdentifier("restTimer.time")
             statusLabel
         }
