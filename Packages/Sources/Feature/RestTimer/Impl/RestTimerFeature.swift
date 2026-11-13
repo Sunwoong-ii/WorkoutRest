@@ -7,23 +7,44 @@ import Foundation
 public struct RestTimerFeature {
     @ObservableState
     public struct State: Equatable {
-        public var mode: RestMode
+        /// 고정 시간 휴식에서 고른 시간. BPM 모드에서 돌아올 때도 이 값을 쓴다.
+        public var fixedDuration: Duration
+        public var targetBPM: Int
+        public var isHeartRateMode: Bool
         /// 지금 진행 중인 세트. 휴식이 끝날 때마다 1씩 오른다.
         public var setNumber: Int
         public var status: Status
         /// 휴식을 시작한 뒤 지난 시간. 초 단위로 내림한다.
         public var elapsed: Duration
+        public var watchConnection: WatchConnection
+        public var latestHeartRate: HeartRateSample?
+        /// 가장 최근 휴식의 심박수 회복 기록. 휴식을 새로 시작하면 다시 쌓는다.
+        public var recovery: HeartRateRecovery?
 
         public init(
-            mode: RestMode = .fixed(.seconds(90)),
+            fixedDuration: Duration = .seconds(90),
+            targetBPM: Int = 115,
+            isHeartRateMode: Bool = false,
             setNumber: Int = 1,
             status: Status = .waiting,
-            elapsed: Duration = .zero
+            elapsed: Duration = .zero,
+            watchConnection: WatchConnection = .disconnected,
+            latestHeartRate: HeartRateSample? = nil,
+            recovery: HeartRateRecovery? = nil
         ) {
-            self.mode = mode
+            self.fixedDuration = fixedDuration
+            self.targetBPM = targetBPM
+            self.isHeartRateMode = isHeartRateMode
             self.setNumber = setNumber
             self.status = status
             self.elapsed = elapsed
+            self.watchConnection = watchConnection
+            self.latestHeartRate = latestHeartRate
+            self.recovery = recovery
+        }
+
+        public var mode: RestMode {
+            isHeartRateMode ? .heartRate(targetBPM: targetBPM) : .fixed(fixedDuration)
         }
 
         public var isResting: Bool {
@@ -44,15 +65,21 @@ public struct RestTimerFeature {
     }
 
     public enum Action: Equatable {
+        case task
         case fixedDurationTapped(Duration)
+        case heartRateModeTapped
+        case targetBPMChanged(Int)
         case startButtonTapped
         case stopButtonTapped
         case tick
+        case watchConnectionChanged(WatchConnection)
+        case heartRateReceived(HeartRateSample)
     }
 
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date.now) var now
     @Dependency(\.restNotification) var restNotification
+    @Dependency(\.watchHeartRate) var watchHeartRate
 
     private enum CancelID { case timer }
 
@@ -61,15 +88,47 @@ public struct RestTimerFeature {
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
+            case .task:
+                return .merge(
+                    .run { [watchHeartRate] send in
+                        for await connection in watchHeartRate.connectionUpdates() {
+                            await send(.watchConnectionChanged(connection))
+                        }
+                    },
+                    .run { [watchHeartRate] send in
+                        for await sample in watchHeartRate.heartRates() {
+                            await send(.heartRateReceived(sample))
+                        }
+                    }
+                )
+
             case let .fixedDurationTapped(duration):
                 guard !state.isResting else { return .none }
-                state.mode = .fixed(duration)
+                state.fixedDuration = duration
+                state.isHeartRateMode = false
+                return .none
+
+            case .heartRateModeTapped:
+                guard !state.isResting, state.watchConnection == .connected else { return .none }
+                state.isHeartRateMode = true
+                return .none
+
+            case let .targetBPMChanged(bpm):
+                guard !state.isResting else { return .none }
+                state.targetBPM = bpm
                 return .none
 
             case .startButtonTapped:
                 guard !state.isResting else { return .none }
                 state.status = .resting(startedAt: now)
                 state.elapsed = .zero
+                state.recovery = HeartRateRecovery(
+                    targetBPM: state.targetBPM,
+                    samples: state.latestHeartRate.map { [$0] } ?? []
+                )
+                if state.isHeartRateMode, state.recovery?.isRecovered == true {
+                    return finishRest(&state)
+                }
                 return .merge(
                     .run { [clock] send in
                         for await _ in clock.timer(interval: .seconds(1)) {
@@ -94,14 +153,33 @@ public struct RestTimerFeature {
                 // 백그라운드에 있다 돌아와도 맞도록 틱 횟수가 아니라 실제 지난 시간으로 계산한다.
                 state.elapsed = .seconds(Int(now.timeIntervalSince(startedAt)))
                 guard state.remaining == .zero else { return .none }
-                state.status = .finished
-                state.setNumber += 1
-                return .cancel(id: CancelID.timer)
+                return finishRest(&state)
+
+            case let .watchConnectionChanged(connection):
+                state.watchConnection = connection
+                if connection == .disconnected, state.isHeartRateMode, !state.isResting {
+                    state.isHeartRateMode = false
+                }
+                return .none
+
+            case let .heartRateReceived(sample):
+                state.latestHeartRate = sample
+                guard state.isResting else { return .none }
+                state.recovery?.record(sample)
+                guard state.isHeartRateMode, state.recovery?.isRecovered == true else { return .none }
+                return finishRest(&state)
             }
         }
     }
 
+    private func finishRest(_ state: inout State) -> Effect<Action> {
+        state.status = .finished
+        state.setNumber += 1
+        return .cancel(id: CancelID.timer)
+    }
+
     /// 고정 시간 휴식이면 끝나는 시점에 로컬 알림을 예약한다. 앱이 백그라운드여도 알린다.
+    /// BPM 휴식은 끝나는 시점을 미리 알 수 없어서 예약하지 않는다.
     private func scheduleRestEndNotification(for mode: RestMode) -> Effect<Action> {
         guard case let .fixed(duration) = mode else { return .none }
         return .run { [restNotification] _ in

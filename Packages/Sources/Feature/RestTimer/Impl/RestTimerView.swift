@@ -15,6 +15,14 @@ public struct RestTimerView: View {
                 .font(.headline)
                 .accessibilityIdentifier("restTimer.setNumber")
 
+            Text(store.watchConnection == .connected ? "Watch 연결됨" : "Watch 미연결")
+                .accessibilityIdentifier("restTimer.watchConnection")
+
+            if let bpm = store.latestHeartRate?.bpm {
+                Text("\(bpm) BPM")
+                    .accessibilityIdentifier("restTimer.currentBPM")
+            }
+
             Text((store.remaining ?? store.elapsed).formatted(.time(pattern: .minuteSecond)))
                 .font(.largeTitle)
                 .monospacedDigit()
@@ -29,6 +37,12 @@ public struct RestTimerView: View {
                     .disabled(store.isResting)
                     .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
                 }
+                Button("BPM") {
+                    store.send(.heartRateModeTapped)
+                }
+                .buttonStyle(.bordered)
+                .disabled(store.isResting || store.watchConnection == .disconnected)
+                .accessibilityIdentifier("restTimer.heartRateMode")
             }
 
             Button(store.isResting ? "정지" : "휴식 시작") {
@@ -38,6 +52,7 @@ public struct RestTimerView: View {
             .accessibilityIdentifier("restTimer.startStop")
         }
         .padding()
+        .task { await store.send(.task).finish() }
     }
 }
 
