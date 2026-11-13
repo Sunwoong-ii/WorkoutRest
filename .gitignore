@@ -27,31 +27,12 @@ playground.xcworkspace
 *.xcresult
 
 # =========================================
-# Tuist
-# =========================================
-# Tuist가 생성하는 프로젝트/워크스페이스 (Project.swift에서 재생성)
-*.xcodeproj
-*.xcworkspace
-
-# Tuist가 생성하는 파생 파일 (Info.plist, 리소스 접근자 등)
-Derived/
-
-# Tuist 의존성 빌드 산출물 (Tuist/Package.resolved는 커밋)
-Tuist/.build/
-.build/
-
-# Tuist 3.x 의존성 (Lockfiles는 커밋)
-Tuist/Dependencies/SwiftPackageManager/
-Tuist/Dependencies/Carthage/
-Tuist/Dependencies/graph.json
-
-# Tuist 로컬 캐시
-.tuist-bin/
-.tuist/
-
-# =========================================
 # Swift Package Manager
 # =========================================
+# *.xcodeproj, Package.resolved는 커밋 대상 (무시하지 않음)
+#  - WorkoutRest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+#  - Packages/Package.resolved
+.build/
 .swiftpm/
 
 # =========================================
