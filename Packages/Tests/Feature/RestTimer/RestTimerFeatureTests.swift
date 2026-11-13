@@ -132,6 +132,79 @@ struct RestTimerFeatureTests {
         await store.send(.fixedDurationTapped(.seconds(30)))
     }
 
+    // MARK: - 휴식이 끝난 뒤
+
+    @Test
+    func 휴식이_끝난_뒤_고정_시간을_고르면_대기_상태로_돌아가고_지난_시간을_지운다() async {
+        // Given: 1분 30초 휴식이 끝난 상태
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                fixedDuration: .seconds(90),
+                setNumber: 2,
+                status: .finished,
+                elapsed: .seconds(90)
+            )
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.fixedDurationTapped(.seconds(120))) {
+            $0.fixedDuration = .seconds(120)
+            $0.status = .waiting
+            $0.elapsed = .zero
+        }
+        #expect(store.state.remaining == .seconds(120))
+    }
+
+    @Test
+    func 휴식이_끝난_뒤_BPM_모드를_고르면_대기_상태로_돌아가고_지난_시간을_지운다() async {
+        // Given: 1분 30초 휴식이 끝난 상태
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                fixedDuration: .seconds(90),
+                setNumber: 2,
+                status: .finished,
+                elapsed: .seconds(90),
+                watchConnection: .connected
+            )
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.heartRateModeTapped) {
+            $0.isHeartRateMode = true
+            $0.status = .waiting
+            $0.elapsed = .zero
+        }
+    }
+
+    @Test
+    func BPM_휴식이_끝난_뒤_연결이_끊기면_고정_시간_대기_상태로_돌아간다() async {
+        // Given: BPM 휴식이 2분 만에 끝난 상태
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                fixedDuration: .seconds(90),
+                isHeartRateMode: true,
+                setNumber: 2,
+                status: .finished,
+                elapsed: .seconds(120),
+                watchConnection: .connected
+            )
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.watchConnectionChanged(.disconnected)) {
+            $0.watchConnection = .disconnected
+            $0.isHeartRateMode = false
+            $0.status = .waiting
+            $0.elapsed = .zero
+        }
+    }
+
     // MARK: - Watch 연결과 심박수
 
     @Test

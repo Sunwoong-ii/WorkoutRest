@@ -106,16 +106,19 @@ public struct RestTimerFeature {
                 guard !state.isResting else { return .none }
                 state.fixedDuration = duration
                 state.isHeartRateMode = false
+                prepareNextRest(&state)
                 return .none
 
             case .heartRateModeTapped:
                 guard !state.isResting, state.watchConnection == .connected else { return .none }
                 state.isHeartRateMode = true
+                prepareNextRest(&state)
                 return .none
 
             case let .targetBPMChanged(bpm):
                 guard !state.isResting else { return .none }
                 state.targetBPM = bpm
+                prepareNextRest(&state)
                 return .none
 
             case .startButtonTapped:
@@ -159,6 +162,7 @@ public struct RestTimerFeature {
                 state.watchConnection = connection
                 if connection == .disconnected, state.isHeartRateMode, !state.isResting {
                     state.isHeartRateMode = false
+                    prepareNextRest(&state)
                 }
                 return .none
 
@@ -170,6 +174,14 @@ public struct RestTimerFeature {
                 return finishRest(&state)
             }
         }
+    }
+
+    /// 끝난 휴식의 시간이 새 설정의 화면에 남지 않도록, 휴식 완료 상태를 대기로 되돌린다.
+    /// 회복 기록은 최근 휴식 카드에 계속 보여 주려고 남긴다.
+    private func prepareNextRest(_ state: inout State) {
+        guard state.status == .finished else { return }
+        state.status = .waiting
+        state.elapsed = .zero
     }
 
     private func finishRest(_ state: inout State) -> Effect<Action> {
