@@ -273,6 +273,50 @@ struct RestTimerFeatureTests {
     }
 
     @Test
+    func Watch_연결이_끊기면_최근_심박수를_지운다() async {
+        // Given
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                watchConnection: .connected,
+                latestHeartRate: HeartRateSample(bpm: 128, date: start)
+            )
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.watchConnectionChanged(.disconnected)) {
+            $0.watchConnection = .disconnected
+            $0.latestHeartRate = nil
+        }
+    }
+
+    @Test
+    func BPM_휴식_중_연결이_끊긴_뒤_정지하면_고정_시간_모드로_돌아간다() async {
+        // Given: BPM 휴식 중에 연결이 끊겼다
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                isHeartRateMode: true,
+                status: .resting(startedAt: start),
+                watchConnection: .connected
+            )
+        ) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.restNotification.cancelRestEnd = {}
+        }
+        await store.send(.watchConnectionChanged(.disconnected)) {
+            $0.watchConnection = .disconnected
+        }
+
+        // When / Then
+        await store.send(.stopButtonTapped) {
+            $0.status = .waiting
+            $0.isHeartRateMode = false
+        }
+    }
+
+    @Test
     func Watch가_미연결이면_BPM_모드를_고를_수_없다() async {
         // Given
         let store = TestStore(initialState: RestTimerFeature.State(watchConnection: .disconnected)) {

@@ -146,6 +146,7 @@ public struct RestTimerFeature {
                 guard state.isResting else { return .none }
                 state.status = .waiting
                 state.elapsed = .zero
+                leaveHeartRateModeIfDisconnected(&state)
                 return .merge(
                     .cancel(id: CancelID.timer),
                     .run { [restNotification] _ in await restNotification.cancelRestEnd() }
@@ -160,6 +161,10 @@ public struct RestTimerFeature {
 
             case let .watchConnectionChanged(connection):
                 state.watchConnection = connection
+                if connection == .disconnected {
+                    // 끊기기 전 값으로 BPM 휴식이 바로 끝나지 않도록 지운다.
+                    state.latestHeartRate = nil
+                }
                 if connection == .disconnected, state.isHeartRateMode, !state.isResting {
                     state.isHeartRateMode = false
                     prepareNextRest(&state)
@@ -184,9 +189,17 @@ public struct RestTimerFeature {
         state.elapsed = .zero
     }
 
+    /// 휴식 중에 연결이 끊겼다면, 휴식이 끝난 뒤 고를 수 없는 BPM 모드에 머물지 않게 한다.
+    private func leaveHeartRateModeIfDisconnected(_ state: inout State) {
+        if state.watchConnection == .disconnected {
+            state.isHeartRateMode = false
+        }
+    }
+
     private func finishRest(_ state: inout State) -> Effect<Action> {
         state.status = .finished
         state.setNumber += 1
+        leaveHeartRateModeIfDisconnected(&state)
         return .cancel(id: CancelID.timer)
     }
 
