@@ -433,6 +433,52 @@ struct RestTimerFeatureTests {
     // MARK: - BPM 휴식
 
     @Test
+    func Watch가_연결돼_있으면_BPM_모드를_고를_수_있다() async {
+        // Given
+        let store = TestStore(initialState: RestTimerFeature.State(watchConnection: .connected)) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.heartRateModeTapped) {
+            $0.isHeartRateMode = true
+        }
+        #expect(store.state.mode == .heartRate(targetBPM: 115))
+    }
+
+    @Test
+    func BPM_모드에서_고정_시간을_고르면_고정_시간_모드로_바뀐다() async {
+        // Given
+        let store = TestStore(
+            initialState: RestTimerFeature.State(isHeartRateMode: true, watchConnection: .connected)
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.fixedDurationTapped(.seconds(60))) {
+            $0.fixedDuration = .seconds(60)
+            $0.isHeartRateMode = false
+        }
+    }
+
+    @Test
+    func 목표_BPM을_바꾸면_BPM_휴식의_목표가_바뀐다() async {
+        // Given
+        let store = TestStore(
+            initialState: RestTimerFeature.State(targetBPM: 115, isHeartRateMode: true, watchConnection: .connected)
+        ) {
+            RestTimerFeature()
+        }
+
+        // When / Then
+        await store.send(.targetBPMChanged(120)) {
+            $0.targetBPM = 120
+        }
+        #expect(store.state.mode == .heartRate(targetBPM: 120))
+    }
+
+    @Test
     func BPM_휴식_중_심박수가_목표_이하로_내려오면_휴식이_끝나고_다음_세트로_넘어간다() async {
         // Given
         let atStart = HeartRateSample(bpm: 130, date: start)
