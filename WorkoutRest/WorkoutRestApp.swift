@@ -5,28 +5,19 @@
 //  Created by 김선웅 on 11/11/26.
 //
 
+import ComposableArchitecture
+import RestTimerFeatureImpl
 import SwiftUI
-import SwiftData
 
 @main
 struct WorkoutRestApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    private let store = Store(initialState: RestTimerFeature.State()) {
+        RestTimerFeature()
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RestTimerView(store: store)
         }
-        .modelContainer(sharedModelContainer)
     }
 }

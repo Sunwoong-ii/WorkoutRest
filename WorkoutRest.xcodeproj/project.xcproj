@@ -10,6 +10,12 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "Packages",
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "WorkoutRest", "target-membership": [ "WorkoutRest" ] },
     { "kind": "folder", "path": "WorkoutRestTests", "target-membership": [ "WorkoutRestTests" ] },
@@ -34,6 +40,15 @@
         "compile-sources",
         "frameworks",
         "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "Data",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "RestTimerFeatureImpl",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
