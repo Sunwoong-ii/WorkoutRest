@@ -104,15 +104,16 @@ private struct RecoveryChart: View {
     let recovery: HeartRateRecovery
 
     private struct Point: Identifiable {
-        let id: Int
+        /// 잰 시각. 샘플마다 달라서 식별자로 쓴다.
+        let id: Date
         let seconds: Double
         let bpm: Int
     }
 
     private var points: [Point] {
         guard let start = recovery.samples.first?.date else { return [] }
-        return recovery.samples.enumerated().map { index, sample in
-            Point(id: index, seconds: sample.date.timeIntervalSince(start), bpm: sample.bpm)
+        return recovery.samples.map { sample in
+            Point(id: sample.date, seconds: sample.date.timeIntervalSince(start), bpm: sample.bpm)
         }
     }
 
