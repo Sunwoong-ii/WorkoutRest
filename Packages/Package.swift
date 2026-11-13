@@ -86,6 +86,11 @@ let package = Package(
             name: "Domain",
             path: "Sources/Domain"
         ),
+        .testTarget(
+            name: "DomainTests",
+            dependencies: ["Domain"],
+            path: "Tests/Domain"
+        ),
         .target(
             name: "Data",
             dependencies: ["Domain", "Core"],
