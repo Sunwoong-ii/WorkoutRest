@@ -6,7 +6,7 @@ import PackageDescription
 //  App ─────────────▶ Feature Impl, Data, Domain, TCA
 //  Feature Impl ────▶ 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
 //  Feature Interface ▶ Domain
-//  Data ────────────▶ Domain, Core
+//  Data ────────────▶ Domain, Core, swift-dependencies
 //  Domain ──────────▶ swift-dependencies (UI·저장소 프레임워크 import 금지)
 //  Core ────────────▶ 없음
 
@@ -97,7 +97,7 @@ let package = Package(
         ),
         .target(
             name: "Data",
-            dependencies: ["Domain", "Core"],
+            dependencies: ["Domain", "Core", dependencies],
             path: "Sources/Data"
         ),
     ] + features.flatMap(\.targets)
