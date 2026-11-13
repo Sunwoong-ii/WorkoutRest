@@ -28,14 +28,13 @@ struct RestTimerFeatureTests {
         // Given
         let clock = TestClock()
         let now = LockIsolated(start)
-        let scheduled = LockIsolated<[Duration]>([])
         let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(2), setNumber: 3)) {
             RestTimerFeature()
         } withDependencies: {
             $0.continuousClock = clock
             $0.date = DateGenerator { now.value }
             $0.restNotification.requestAuthorization = { true }
-            $0.restNotification.scheduleRestEnd = { duration in scheduled.withValue { $0.append(duration) } }
+            $0.restNotification.scheduleRestEnd = { _ in }
         }
 
         // When
@@ -57,7 +56,111 @@ struct RestTimerFeatureTests {
             $0.status = .finished
             $0.setNumber = 4
         }
-        #expect(scheduled.value == [.seconds(2)])
+    }
+
+    @Test
+    func 고정_시간_휴식을_시작하면_끝나는_시각에_맞춰_알림을_예약한다() async {
+        // Given
+        let clock = TestClock()
+        let now = LockIsolated(start)
+        let scheduled = LockIsolated<[Duration]>([])
+        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(90))) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.date = DateGenerator { now.value }
+            $0.restNotification.requestAuthorization = { true }
+            $0.restNotification.scheduleRestEnd = { duration in scheduled.withValue { $0.append(duration) } }
+            $0.restNotification.cancelRestEnd = {}
+        }
+
+        // When
+        await store.send(.startButtonTapped) {
+            $0.status = .resting(startedAt: self.start)
+            $0.recovery = HeartRateRecovery(targetBPM: 115)
+        }
+        now.setValue(start.addingTimeInterval(1))
+        await clock.advance(by: .seconds(1))
+        await store.receive(.tick) {
+            $0.elapsed = .seconds(1)
+        }
+
+        // Then
+        #expect(scheduled.value == [.seconds(90)])
+        await store.send(.stopButtonTapped) {
+            $0.status = .waiting
+            $0.elapsed = .zero
+        }
+    }
+
+    @Test
+    func 알림_권한_응답을_기다린_시간만큼_빼고_알림을_예약한다() async {
+        // Given: 사용자가 권한 창에 10초 뒤 응답한다
+        let clock = TestClock()
+        let now = LockIsolated(start)
+        let scheduled = LockIsolated<[Duration]>([])
+        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(90))) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.date = DateGenerator { now.value }
+            $0.restNotification.requestAuthorization = {
+                now.setValue(self.start.addingTimeInterval(10))
+                return true
+            }
+            $0.restNotification.scheduleRestEnd = { duration in scheduled.withValue { $0.append(duration) } }
+            $0.restNotification.cancelRestEnd = {}
+        }
+
+        // When
+        await store.send(.startButtonTapped) {
+            $0.status = .resting(startedAt: self.start)
+            $0.recovery = HeartRateRecovery(targetBPM: 115)
+        }
+        await clock.advance(by: .seconds(1))
+        await store.receive(.tick) {
+            $0.elapsed = .seconds(10)
+        }
+
+        // Then: 화면 타이머와 같은 시각(시작 후 90초)에 울린다
+        #expect(scheduled.value == [.seconds(80)])
+        await store.send(.stopButtonTapped) {
+            $0.status = .waiting
+            $0.elapsed = .zero
+        }
+    }
+
+    @Test
+    func 알림_권한_응답_전에_정지하면_알림을_예약하지_않는다() async {
+        // Given: 권한 창이 5초 동안 떠 있다
+        let clock = TestClock()
+        let scheduled = LockIsolated<[Duration]>([])
+        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(90))) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.date = .constant(start)
+            $0.restNotification.requestAuthorization = {
+                try await clock.sleep(for: .seconds(5))
+                return true
+            }
+            $0.restNotification.scheduleRestEnd = { duration in scheduled.withValue { $0.append(duration) } }
+            $0.restNotification.cancelRestEnd = {}
+        }
+        await store.send(.startButtonTapped) {
+            $0.status = .resting(startedAt: self.start)
+            $0.recovery = HeartRateRecovery(targetBPM: 115)
+        }
+
+        // When
+        await store.send(.stopButtonTapped) {
+            $0.status = .waiting
+        }
+        await clock.advance(by: .seconds(5))
+
+        // Then
+        await store.finish()
+        #expect(scheduled.value.isEmpty)
     }
 
     @Test

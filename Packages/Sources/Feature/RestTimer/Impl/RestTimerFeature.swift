@@ -77,11 +77,11 @@ public struct RestTimerFeature {
     }
 
     @Dependency(\.continuousClock) var clock
-    @Dependency(\.date.now) var now
+    @Dependency(\.date) var date
     @Dependency(\.restNotification) var restNotification
     @Dependency(\.watchHeartRate) var watchHeartRate
 
-    private enum CancelID { case timer }
+    private enum CancelID { case timer, notification }
 
     public init() {}
 
@@ -123,7 +123,8 @@ public struct RestTimerFeature {
 
             case .startButtonTapped:
                 guard !state.isResting else { return .none }
-                state.status = .resting(startedAt: now)
+                let startedAt = date.now
+                state.status = .resting(startedAt: startedAt)
                 state.elapsed = .zero
                 state.recovery = HeartRateRecovery(
                     targetBPM: state.targetBPM,
@@ -139,7 +140,7 @@ public struct RestTimerFeature {
                         }
                     }
                     .cancellable(id: CancelID.timer, cancelInFlight: true),
-                    scheduleRestEndNotification(for: state.mode)
+                    scheduleRestEndNotification(for: state.mode, startedAt: startedAt)
                 )
 
             case .stopButtonTapped:
@@ -149,13 +150,14 @@ public struct RestTimerFeature {
                 leaveHeartRateModeIfDisconnected(&state)
                 return .merge(
                     .cancel(id: CancelID.timer),
+                    .cancel(id: CancelID.notification),
                     .run { [restNotification] _ in await restNotification.cancelRestEnd() }
                 )
 
             case .tick:
                 guard case let .resting(startedAt) = state.status else { return .none }
                 // 백그라운드에 있다 돌아와도 맞도록 틱 횟수가 아니라 실제 지난 시간으로 계산한다.
-                state.elapsed = .seconds(Int(now.timeIntervalSince(startedAt)))
+                state.elapsed = .seconds(Int(date.now.timeIntervalSince(startedAt)))
                 guard state.remaining == .zero else { return .none }
                 return finishRest(&state)
 
@@ -203,15 +205,28 @@ public struct RestTimerFeature {
         return .cancel(id: CancelID.timer)
     }
 
-    /// 고정 시간 휴식이면 끝나는 시점에 로컬 알림을 예약한다. 앱이 백그라운드여도 알린다.
+    /// 고정 시간 휴식이면 끝나는 시각에 로컬 알림을 예약한다. 앱이 백그라운드여도 알린다.
     /// BPM 휴식은 끝나는 시점을 미리 알 수 없어서 예약하지 않는다.
-    private func scheduleRestEndNotification(for mode: RestMode) -> Effect<Action> {
+    private func scheduleRestEndNotification(for mode: RestMode, startedAt: Date) -> Effect<Action> {
         guard case let .fixed(duration) = mode else { return .none }
-        return .run { [restNotification] _ in
+        let endsAt = startedAt.addingTimeInterval(duration.timeInterval)
+        return .run { [restNotification, date] _ in
             guard try await restNotification.requestAuthorization() else { return }
-            try await restNotification.scheduleRestEnd(after: duration)
+            // 권한 창이 떠 있는 동안 정지했으면 예약하지 않는다.
+            try Task.checkCancellation()
+            // 권한 창에 응답하는 동안 흐른 시간을 빼서 화면 타이머와 같은 시각에 울리게 한다.
+            let remaining = endsAt.timeIntervalSince(date.now)
+            guard remaining > 0 else { return }
+            try await restNotification.scheduleRestEnd(after: .seconds(remaining))
         } catch: { _, _ in
             // 알림을 예약하지 못해도 화면의 타이머는 그대로 동작한다.
         }
+        .cancellable(id: CancelID.notification, cancelInFlight: true)
+    }
+}
+
+private extension Duration {
+    var timeInterval: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }
