@@ -13,6 +13,9 @@ public struct RestTimerView: View {
         ScrollView {
             VStack(spacing: 16) {
                 timerCard
+                if store.watchConnection == .connected {
+                    RecoveryCard(recovery: store.recovery, badge: store.recoveryBadge)
+                }
             }
             .padding(16)
         }
@@ -25,6 +28,10 @@ public struct RestTimerView: View {
         VStack(alignment: .leading, spacing: 28) {
             header
             timer
+            if store.watchConnection == .connected {
+                Divider()
+                HeartRateSection(bpm: store.latestHeartRate?.bpm)
+            }
             RestModeGrid(store: store)
             startRow
         }
@@ -154,6 +161,11 @@ extension RestTimerFeature.State {
     /// 고정 시간은 남은 시간, BPM 모드는 지난 시간.
     var displayedTime: Duration {
         remaining ?? elapsed
+    }
+
+    /// 회복 추이 카드 오른쪽 위 칩.
+    var recoveryBadge: String {
+        isHeartRateMode ? "목표: \(targetBPM) BPM 이하" : "\(setNumber)세트"
     }
 
     var statusText: String {
