@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Domain
 import SwiftUI
 
 public struct RestTimerView: View {
@@ -10,25 +11,34 @@ public struct RestTimerView: View {
 
     public var body: some View {
         VStack(spacing: 24) {
-            Text(store.restDuration.formatted(.time(pattern: .minuteSecond)))
+            Text("\(store.setNumber)세트")
+                .font(.headline)
+                .accessibilityIdentifier("restTimer.setNumber")
+
+            Text((store.remaining ?? store.elapsed).formatted(.time(pattern: .minuteSecond)))
                 .font(.largeTitle)
                 .monospacedDigit()
-                .accessibilityIdentifier("restTimer.restDuration")
+                .accessibilityIdentifier("restTimer.time")
 
-            HStack {
-                ForEach(Self.presets, id: \.self) { duration in
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                ForEach(RestMode.fixedPresets, id: \.self) { duration in
                     Button(duration.formatted(.time(pattern: .minuteSecond))) {
-                        store.send(.restDurationSelected(duration))
+                        store.send(.fixedDurationTapped(duration))
                     }
                     .buttonStyle(.bordered)
+                    .disabled(store.isResting)
                     .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
                 }
             }
+
+            Button(store.isResting ? "정지" : "휴식 시작") {
+                store.send(store.isResting ? .stopButtonTapped : .startButtonTapped)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("restTimer.startStop")
         }
         .padding()
     }
-
-    private static let presets: [Duration] = [.seconds(30), .seconds(60), .seconds(90)]
 }
 
 #Preview {
