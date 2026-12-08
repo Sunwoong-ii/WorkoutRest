@@ -145,7 +145,7 @@ public struct RestTimerFeature {
                         }
                     }
                     .cancellable(id: CancelID.timer, cancelInFlight: true),
-                    scheduleRestEndNotification(for: state.mode, startedAt: startedAt)
+                    prepareRestEndNotification(for: state.mode, startedAt: startedAt)
                 )
 
             case .stopButtonTapped:
@@ -183,7 +183,7 @@ public struct RestTimerFeature {
                 guard state.isResting else { return .none }
                 state.recovery?.record(sample)
                 guard state.isHeartRateMode, state.recovery?.isRecovered == true else { return .none }
-                return finishRest(&state)
+                return .merge(finishRest(&state), notifyRestEndNow())
             }
         }
     }
@@ -210,13 +210,14 @@ public struct RestTimerFeature {
         return .cancel(id: CancelID.timer)
     }
 
-    /// 고정 시간 휴식이면 끝나는 시각에 로컬 알림을 예약한다. 앱이 백그라운드여도 알린다.
-    /// BPM 휴식은 끝나는 시점을 미리 알 수 없어서 예약하지 않는다.
-    private func scheduleRestEndNotification(for mode: RestMode, startedAt: Date) -> Effect<Action> {
-        guard case let .fixed(duration) = mode else { return .none }
-        let endsAt = startedAt.addingTimeInterval(duration.timeInterval)
-        return .run { [restNotification, date] _ in
+    /// 휴식을 시작할 때 알림 권한을 받는다. 고정 시간 휴식이면 끝나는 시각에 알림을 예약해
+    /// 앱이 백그라운드여도 알린다. BPM 휴식은 끝나는 시점을 미리 알 수 없어서 권한만 받아 두고,
+    /// 끝날 때 notifyRestEndNow로 바로 알린다.
+    private func prepareRestEndNotification(for mode: RestMode, startedAt: Date) -> Effect<Action> {
+        .run { [restNotification, date] _ in
             guard try await restNotification.requestAuthorization() else { return }
+            guard case let .fixed(duration) = mode else { return }
+            let endsAt = startedAt.addingTimeInterval(duration.timeInterval)
             // 권한 창이 떠 있는 동안 정지했으면 예약하지 않는다.
             try Task.checkCancellation()
             // 권한 창에 응답하는 동안 흐른 시간을 빼서 화면 타이머와 같은 시각에 울리게 한다.
@@ -227,6 +228,15 @@ public struct RestTimerFeature {
             // 알림을 예약하지 못해도 화면의 타이머는 그대로 동작한다.
         }
         .cancellable(id: CancelID.notification, cancelInFlight: true)
+    }
+
+    /// BPM 휴식이 끝나면 바로 알린다. 앱이 백그라운드에서 Watch 심박수를 받는 동안 끝나도 알 수 있다.
+    private func notifyRestEndNow() -> Effect<Action> {
+        .run { [restNotification] _ in
+            try await restNotification.notifyRestEnd()
+        } catch: { _, _ in
+            // 알림을 보내지 못해도 화면의 휴식 완료 상태는 그대로 보인다.
+        }
     }
 }
 

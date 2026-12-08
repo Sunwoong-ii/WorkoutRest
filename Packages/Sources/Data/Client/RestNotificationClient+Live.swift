@@ -8,20 +8,28 @@ extension RestNotificationClient: DependencyKey {
             try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         },
         scheduleRestEnd: { after in
-            let content = UNMutableNotificationContent()
-            content.title = "휴식 끝"
-            content.body = "다음 세트를 시작하세요."
-            content.sound = .default
-
             // 시간 간격 트리거는 0초 이하를 받지 않는다.
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(after.timeInterval, 1), repeats: false)
-            let request = UNNotificationRequest(identifier: restEndIdentifier, content: content, trigger: trigger)
+            let request = UNNotificationRequest(identifier: restEndIdentifier, content: restEndContent(), trigger: trigger)
             try await UNUserNotificationCenter.current().add(request)
         },
         cancelRestEnd: {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [restEndIdentifier])
+        },
+        notifyRestEnd: {
+            // 트리거가 없으면 바로 보낸다.
+            let request = UNNotificationRequest(identifier: restEndIdentifier, content: restEndContent(), trigger: nil)
+            try await UNUserNotificationCenter.current().add(request)
         }
     )
+}
+
+private func restEndContent() -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    content.title = "휴식 끝"
+    content.body = "다음 세트를 시작하세요."
+    content.sound = .default
+    return content
 }
 
 private let restEndIdentifier = "rest-end"

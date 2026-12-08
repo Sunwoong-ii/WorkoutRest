@@ -534,6 +534,8 @@ struct RestTimerFeatureTests {
         } withDependencies: {
             $0.continuousClock = TestClock()
             $0.date = .constant(start)
+            $0.restNotification.requestAuthorization = { true }
+            $0.restNotification.notifyRestEnd = {}
         }
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
@@ -556,6 +558,38 @@ struct RestTimerFeatureTests {
     }
 
     @Test
+    func BPM_휴식이_끝나면_바로_종료_알림을_보낸다() async {
+        // Given: BPM 휴식 중이고 목표는 115
+        let notified = LockIsolated(0)
+        let store = TestStore(
+            initialState: RestTimerFeature.State(
+                targetBPM: 115,
+                isHeartRateMode: true,
+                status: .resting(startedAt: start),
+                watchConnection: .connected,
+                recovery: HeartRateRecovery(targetBPM: 115)
+            )
+        ) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.restNotification.notifyRestEnd = { notified.withValue { $0 += 1 } }
+        }
+        let recovered = HeartRateSample(bpm: 110, date: start.addingTimeInterval(30))
+
+        // When
+        await store.send(.heartRateReceived(recovered)) {
+            $0.latestHeartRate = recovered
+            $0.recovery?.record(recovered)
+            $0.status = .finished
+            $0.setNumber = 2
+        }
+
+        // Then
+        await store.finish()
+        #expect(notified.value == 1)
+    }
+
+    @Test
     func BPM_휴식_중에는_지난_시간이_늘어난다() async {
         // Given
         let clock = TestClock()
@@ -567,6 +601,7 @@ struct RestTimerFeatureTests {
         } withDependencies: {
             $0.continuousClock = clock
             $0.date = DateGenerator { now.value }
+            $0.restNotification.requestAuthorization = { true }
             $0.restNotification.cancelRestEnd = {}
         }
         await store.send(.startButtonTapped) {

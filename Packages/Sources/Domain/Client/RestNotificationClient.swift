@@ -10,6 +10,8 @@ public struct RestNotificationClient: Sendable {
     public var scheduleRestEnd: @Sendable (_ after: Duration) async throws -> Void
     /// 예약한 휴식 종료 알림을 취소한다.
     public var cancelRestEnd: @Sendable () async -> Void
+    /// 지금 바로 휴식 종료 알림을 보낸다. 끝나는 시점을 미리 모르는 BPM 휴식에 쓴다.
+    public var notifyRestEnd: @Sendable () async throws -> Void
 }
 
 extension RestNotificationClient: TestDependencyKey {
@@ -18,7 +20,8 @@ extension RestNotificationClient: TestDependencyKey {
     public static let previewValue = RestNotificationClient(
         requestAuthorization: { true },
         scheduleRestEnd: { _ in },
-        cancelRestEnd: {}
+        cancelRestEnd: {},
+        notifyRestEnd: {}
     )
 }
 
