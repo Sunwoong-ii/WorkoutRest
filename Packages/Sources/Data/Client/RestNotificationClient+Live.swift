@@ -1,0 +1,33 @@
+import Dependencies
+import Domain
+import UserNotifications
+
+extension RestNotificationClient: DependencyKey {
+    public static let liveValue = RestNotificationClient(
+        requestAuthorization: {
+            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        },
+        scheduleRestEnd: { after in
+            let content = UNMutableNotificationContent()
+            content.title = "휴식 끝"
+            content.body = "다음 세트를 시작하세요."
+            content.sound = .default
+
+            // 시간 간격 트리거는 0초 이하를 받지 않는다.
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(after.timeInterval, 1), repeats: false)
+            let request = UNNotificationRequest(identifier: restEndIdentifier, content: content, trigger: trigger)
+            try await UNUserNotificationCenter.current().add(request)
+        },
+        cancelRestEnd: {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [restEndIdentifier])
+        }
+    )
+}
+
+private let restEndIdentifier = "rest-end"
+
+private extension Duration {
+    var timeInterval: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
+    }
+}

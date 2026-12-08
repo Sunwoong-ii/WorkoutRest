@@ -1,30 +1,237 @@
 import ComposableArchitecture
+import Domain
+import Foundation
 
-/// 세트 사이 휴식 타이머. 지금은 휴식 시간을 고르는 동작만 있다.
+/// 세트 사이 휴식 타이머.
 @Reducer
 public struct RestTimerFeature {
     @ObservableState
     public struct State: Equatable {
-        public var restDuration: Duration
+        /// 고정 시간 휴식에서 고른 시간. BPM 모드에서 돌아올 때도 이 값을 쓴다.
+        public var fixedDuration: Duration
+        public var targetBPM: Int
+        public var isHeartRateMode: Bool
+        /// 지금 진행 중인 세트. 휴식이 끝날 때마다 1씩 오른다.
+        public var setNumber: Int
+        public var status: Status
+        /// 휴식을 시작한 뒤 지난 시간. 초 단위로 내림한다.
+        public var elapsed: Duration
+        public var watchConnection: WatchConnection
+        public var latestHeartRate: HeartRateSample?
+        /// 가장 최근 휴식의 심박수 회복 기록. 휴식을 새로 시작하면 다시 쌓는다.
+        public var recovery: HeartRateRecovery?
+        /// recovery가 몇 세트를 마친 뒤의 휴식인지. 휴식이 끝나면 setNumber는 오르지만 이 값은 남는다.
+        public var recoverySetNumber: Int?
 
-        public init(restDuration: Duration = .seconds(90)) {
-            self.restDuration = restDuration
+        public init(
+            fixedDuration: Duration = .seconds(90),
+            targetBPM: Int = 115,
+            isHeartRateMode: Bool = false,
+            setNumber: Int = 1,
+            status: Status = .waiting,
+            elapsed: Duration = .zero,
+            watchConnection: WatchConnection = .disconnected,
+            latestHeartRate: HeartRateSample? = nil,
+            recovery: HeartRateRecovery? = nil,
+            recoverySetNumber: Int? = nil
+        ) {
+            self.fixedDuration = fixedDuration
+            self.targetBPM = targetBPM
+            self.isHeartRateMode = isHeartRateMode
+            self.setNumber = setNumber
+            self.status = status
+            self.elapsed = elapsed
+            self.watchConnection = watchConnection
+            self.latestHeartRate = latestHeartRate
+            self.recovery = recovery
+            self.recoverySetNumber = recoverySetNumber
+        }
+
+        public var mode: RestMode {
+            isHeartRateMode ? .heartRate(targetBPM: targetBPM) : .fixed(fixedDuration)
+        }
+
+        public var isResting: Bool {
+            if case .resting = status { true } else { false }
+        }
+
+        /// 고정 시간 휴식의 남은 시간. BPM 휴식이면 nil.
+        public var remaining: Duration? {
+            guard case let .fixed(duration) = mode else { return nil }
+            return max(duration - elapsed, .zero)
         }
     }
 
-    public enum Action: Equatable {
-        case restDurationSelected(Duration)
+    public enum Status: Equatable, Sendable {
+        case waiting
+        case resting(startedAt: Date)
+        case finished
     }
+
+    public enum Action: Equatable {
+        case task
+        case fixedDurationTapped(Duration)
+        case heartRateModeTapped
+        case targetBPMChanged(Int)
+        case startButtonTapped
+        case stopButtonTapped
+        case tick
+        case watchConnectionChanged(WatchConnection)
+        case heartRateReceived(HeartRateSample)
+    }
+
+    @Dependency(\.continuousClock) var clock
+    @Dependency(\.date) var date
+    @Dependency(\.restNotification) var restNotification
+    @Dependency(\.watchHeartRate) var watchHeartRate
+
+    private enum CancelID { case timer, notification }
 
     public init() {}
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
-            case let .restDurationSelected(duration):
-                state.restDuration = duration
+            case .task:
+                return .merge(
+                    .run { [watchHeartRate] send in
+                        for await connection in watchHeartRate.connectionUpdates() {
+                            await send(.watchConnectionChanged(connection))
+                        }
+                    },
+                    .run { [watchHeartRate] send in
+                        for await sample in watchHeartRate.heartRates() {
+                            await send(.heartRateReceived(sample))
+                        }
+                    }
+                )
+
+            case let .fixedDurationTapped(duration):
+                guard !state.isResting else { return .none }
+                state.fixedDuration = duration
+                state.isHeartRateMode = false
+                prepareNextRest(&state)
                 return .none
+
+            case .heartRateModeTapped:
+                guard !state.isResting, state.watchConnection == .connected else { return .none }
+                state.isHeartRateMode = true
+                prepareNextRest(&state)
+                return .none
+
+            case let .targetBPMChanged(bpm):
+                guard !state.isResting else { return .none }
+                state.targetBPM = bpm
+                prepareNextRest(&state)
+                return .none
+
+            case .startButtonTapped:
+                guard !state.isResting else { return .none }
+                let startedAt = date.now
+                state.status = .resting(startedAt: startedAt)
+                state.elapsed = .zero
+                state.recoverySetNumber = state.setNumber
+                state.recovery = HeartRateRecovery(
+                    targetBPM: state.targetBPM,
+                    samples: state.latestHeartRate.map { [$0] } ?? []
+                )
+                if state.isHeartRateMode, state.recovery?.isRecovered == true {
+                    return finishRest(&state)
+                }
+                return .merge(
+                    .run { [clock] send in
+                        for await _ in clock.timer(interval: .seconds(1)) {
+                            await send(.tick)
+                        }
+                    }
+                    .cancellable(id: CancelID.timer, cancelInFlight: true),
+                    scheduleRestEndNotification(for: state.mode, startedAt: startedAt)
+                )
+
+            case .stopButtonTapped:
+                guard state.isResting else { return .none }
+                state.status = .waiting
+                state.elapsed = .zero
+                leaveHeartRateModeIfDisconnected(&state)
+                return .merge(
+                    .cancel(id: CancelID.timer),
+                    .cancel(id: CancelID.notification),
+                    .run { [restNotification] _ in await restNotification.cancelRestEnd() }
+                )
+
+            case .tick:
+                guard case let .resting(startedAt) = state.status else { return .none }
+                // 백그라운드에 있다 돌아와도 맞도록 틱 횟수가 아니라 실제 지난 시간으로 계산한다.
+                state.elapsed = .seconds(Int(date.now.timeIntervalSince(startedAt)))
+                guard state.remaining == .zero else { return .none }
+                return finishRest(&state)
+
+            case let .watchConnectionChanged(connection):
+                state.watchConnection = connection
+                if connection == .disconnected {
+                    // 끊기기 전 값으로 BPM 휴식이 바로 끝나지 않도록 지운다.
+                    state.latestHeartRate = nil
+                }
+                if connection == .disconnected, state.isHeartRateMode, !state.isResting {
+                    state.isHeartRateMode = false
+                    prepareNextRest(&state)
+                }
+                return .none
+
+            case let .heartRateReceived(sample):
+                state.latestHeartRate = sample
+                guard state.isResting else { return .none }
+                state.recovery?.record(sample)
+                guard state.isHeartRateMode, state.recovery?.isRecovered == true else { return .none }
+                return finishRest(&state)
             }
         }
+    }
+
+    /// 끝난 휴식의 시간이 새 설정의 화면에 남지 않도록, 휴식 완료 상태를 대기로 되돌린다.
+    /// 회복 기록은 최근 휴식 카드에 계속 보여 주려고 남긴다.
+    private func prepareNextRest(_ state: inout State) {
+        guard state.status == .finished else { return }
+        state.status = .waiting
+        state.elapsed = .zero
+    }
+
+    /// 휴식 중에 연결이 끊겼다면, 휴식이 끝난 뒤 고를 수 없는 BPM 모드에 머물지 않게 한다.
+    private func leaveHeartRateModeIfDisconnected(_ state: inout State) {
+        if state.watchConnection == .disconnected {
+            state.isHeartRateMode = false
+        }
+    }
+
+    private func finishRest(_ state: inout State) -> Effect<Action> {
+        state.status = .finished
+        state.setNumber += 1
+        leaveHeartRateModeIfDisconnected(&state)
+        return .cancel(id: CancelID.timer)
+    }
+
+    /// 고정 시간 휴식이면 끝나는 시각에 로컬 알림을 예약한다. 앱이 백그라운드여도 알린다.
+    /// BPM 휴식은 끝나는 시점을 미리 알 수 없어서 예약하지 않는다.
+    private func scheduleRestEndNotification(for mode: RestMode, startedAt: Date) -> Effect<Action> {
+        guard case let .fixed(duration) = mode else { return .none }
+        let endsAt = startedAt.addingTimeInterval(duration.timeInterval)
+        return .run { [restNotification, date] _ in
+            guard try await restNotification.requestAuthorization() else { return }
+            // 권한 창이 떠 있는 동안 정지했으면 예약하지 않는다.
+            try Task.checkCancellation()
+            // 권한 창에 응답하는 동안 흐른 시간을 빼서 화면 타이머와 같은 시각에 울리게 한다.
+            let remaining = endsAt.timeIntervalSince(date.now)
+            guard remaining > 0 else { return }
+            try await restNotification.scheduleRestEnd(after: .seconds(remaining))
+        } catch: { _, _ in
+            // 알림을 예약하지 못해도 화면의 타이머는 그대로 동작한다.
+        }
+        .cancellable(id: CancelID.notification, cancelInFlight: true)
+    }
+}
+
+private extension Duration {
+    var timeInterval: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

@@ -14,6 +14,12 @@
     {
       "kind": "local",
       "path": "Packages",
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/pointfreeco/swift-composable-architecture",
+      "version": {
+        "up-to-next-major-version": "1.26.0",
+      },
     },
   ],
   "files": [
@@ -48,6 +54,9 @@
         }, {
           "product-name": "RestTimerFeatureImpl",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ComposableArchitecture",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
@@ -75,7 +84,7 @@
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
       },
     }, {
@@ -106,7 +115,7 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/WorkoutRest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WorkoutRest",
       },
@@ -136,7 +145,7 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
         "TEST_TARGET_NAME": "WorkoutRest",
       },

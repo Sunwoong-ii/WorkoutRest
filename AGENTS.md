@@ -25,8 +25,8 @@
   - App → Feature Impl, Data, Domain, TCA (Root Reducer와 Store를 만들기 위해)
   - Feature Impl → 자기 Interface, 다른 Feature의 Interface, Domain, Core, TCA
   - Feature Interface → Domain
-  - Data → Domain, Core
-  - Domain → UI·저장소 프레임워크를 import하지 않는다
+  - Data → Domain, Core, swift-dependencies
+  - Domain → swift-dependencies만 (UI·저장소 프레임워크를 import하지 않는다)
   - Core → 다른 모듈에 의존하지 않는다
 - Interface/Impl 분리는 Feature에만 한다. Core·Domain·Data는 나누지 않는다.
 - Feature Impl끼리는 서로 의존하지 않는다. 화면 이동은 앱의 Root Reducer가 맡고, Feature는 `.delegate` 액션으로 바깥에 알린다.
