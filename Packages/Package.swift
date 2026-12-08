@@ -100,5 +100,10 @@ let package = Package(
             dependencies: ["Domain", "Core", dependencies],
             path: "Sources/Data"
         ),
+        .testTarget(
+            name: "DataTests",
+            dependencies: ["Data"],
+            path: "Tests/Data"
+        ),
     ] + features.flatMap(\.targets)
 )
