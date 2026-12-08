@@ -3,8 +3,17 @@ import Domain
 import Foundation
 
 extension WatchHeartRateClient: DependencyKey {
-    /// 아직 Watch 앱이 없어서 항상 미연결이고 심박수도 오지 않는다.
-    /// Watch 앱을 붙일 때 WatchConnectivity·HealthKit 구현으로 바꾼다.
+    #if os(iOS)
+    /// Watch가 미러링한 운동 세션에서 연결 상태와 심박수를 받는다.
+    public static let liveValue: WatchHeartRateClient = {
+        let receiver = MirroredWorkoutReceiver()
+        return WatchHeartRateClient(
+            connectionUpdates: { receiver.connectionUpdates() },
+            heartRates: { receiver.heartRates() }
+        )
+    }()
+    #else
+    /// Watch 앱은 이 계약을 쓰지 않는다. Watch는 WorkoutSessionClient로 직접 잰다.
     public static let liveValue = WatchHeartRateClient(
         connectionUpdates: {
             AsyncStream {
@@ -16,6 +25,7 @@ extension WatchHeartRateClient: DependencyKey {
             AsyncStream { $0.finish() }
         }
     )
+    #endif
 }
 
 #if DEBUG
