@@ -17,7 +17,7 @@ struct WatchSessionFeatureTests {
         } withDependencies: {
             $0.workoutSession.requestAuthorization = {}
             $0.workoutSession.start = { started.setValue(true) }
-            $0.workoutSession.heartRates = { AsyncStream { $0.finish() } }
+            $0.workoutSession.heartRates = { AsyncStream { _ in } }
         }
 
         // When
@@ -30,6 +30,7 @@ struct WatchSessionFeatureTests {
             $0.status = .measuring
         }
         #expect(started.value)
+        await store.skipInFlightEffects()
     }
 
     @Test
@@ -39,10 +40,7 @@ struct WatchSessionFeatureTests {
             WatchSessionFeature()
         } withDependencies: {
             $0.workoutSession.heartRates = {
-                AsyncStream {
-                    $0.yield(self.sample)
-                    $0.finish()
-                }
+                AsyncStream { $0.yield(self.sample) }
             }
         }
 
@@ -53,6 +51,7 @@ struct WatchSessionFeatureTests {
         await store.receive(.heartRateReceived(sample)) {
             $0.latestHeartRate = self.sample
         }
+        await store.skipInFlightEffects()
     }
 
     @Test
@@ -73,7 +72,29 @@ struct WatchSessionFeatureTests {
         // Then
         await store.receive(.sessionFailed) {
             $0.status = .idle
-            $0.isShowingError = true
+            $0.error = .couldNotStart
+        }
+    }
+
+    @Test
+    func 측정_중_세션이_끊기면_대기로_돌아가고_끊김_오류를_보여준다() async {
+        // Given: 세션이 끝나 심박수 스트림이 끝난다
+        let store = TestStore(
+            initialState: WatchSessionFeature.State(status: .measuring, latestHeartRate: sample)
+        ) {
+            WatchSessionFeature()
+        } withDependencies: {
+            $0.workoutSession.heartRates = { AsyncStream { $0.finish() } }
+        }
+
+        // When
+        await store.send(.sessionStarted)
+
+        // Then
+        await store.receive(.sessionInterrupted) {
+            $0.status = .idle
+            $0.latestHeartRate = nil
+            $0.error = .interrupted
         }
     }
 

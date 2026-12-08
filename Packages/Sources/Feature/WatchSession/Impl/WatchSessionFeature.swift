@@ -8,13 +8,20 @@ public struct WatchSessionFeature {
     public struct State: Equatable {
         public var status: Status
         public var latestHeartRate: HeartRateSample?
-        public var isShowingError: Bool
+        public var error: SessionError?
 
-        public init(status: Status = .idle, latestHeartRate: HeartRateSample? = nil, isShowingError: Bool = false) {
+        public init(status: Status = .idle, latestHeartRate: HeartRateSample? = nil, error: SessionError? = nil) {
             self.status = status
             self.latestHeartRate = latestHeartRate
-            self.isShowingError = isShowingError
+            self.error = error
         }
+    }
+
+    public enum SessionError: Equatable, Sendable {
+        /// 권한, 수집, 미러링 중 하나를 시작하지 못했다.
+        case couldNotStart
+        /// 측정 중에 세션이 끝나거나 iPhone과 끊겼다.
+        case interrupted
     }
 
     public enum Status: Equatable, Sendable {
@@ -28,6 +35,7 @@ public struct WatchSessionFeature {
         case endButtonTapped
         case sessionStarted
         case sessionFailed
+        case sessionInterrupted
         case heartRateReceived(HeartRateSample)
         case errorDismissed
     }
@@ -44,7 +52,7 @@ public struct WatchSessionFeature {
             case .startButtonTapped:
                 guard state.status == .idle else { return .none }
                 state.status = .starting
-                state.isShowingError = false
+                state.error = nil
                 return .run { [workoutSession] send in
                     try await workoutSession.requestAuthorization()
                     try await workoutSession.start()
@@ -59,12 +67,22 @@ public struct WatchSessionFeature {
                     for await sample in workoutSession.heartRates() {
                         await send(.heartRateReceived(sample))
                     }
+                    // 스트림이 끝났다면 세션이 끊긴 것이다. 사용자가 끝낸 경우에는 이 effect가
+                    // 취소되어 이 액션은 보내지지 않는다.
+                    await send(.sessionInterrupted)
                 }
                 .cancellable(id: CancelID.heartRates, cancelInFlight: true)
 
             case .sessionFailed:
                 state.status = .idle
-                state.isShowingError = true
+                state.error = .couldNotStart
+                return .none
+
+            case .sessionInterrupted:
+                guard state.status == .measuring else { return .none }
+                state.status = .idle
+                state.latestHeartRate = nil
+                state.error = .interrupted
                 return .none
 
             case let .heartRateReceived(sample):
@@ -82,7 +100,7 @@ public struct WatchSessionFeature {
                 )
 
             case .errorDismissed:
-                state.isShowingError = false
+                state.error = nil
                 return .none
             }
         }

@@ -38,9 +38,9 @@ public struct WatchSessionView: View {
             .accessibilityIdentifier("watchSession.startEnd")
         }
         .alert(
-            "운동 세션을 시작하지 못했어요",
+            store.error?.title ?? "",
             isPresented: Binding(
-                get: { store.isShowingError },
+                get: { store.error != nil },
                 set: { isPresented in
                     if !isPresented { store.send(.errorDismissed) }
                 }
@@ -48,7 +48,23 @@ public struct WatchSessionView: View {
         ) {
             Button("확인", role: .cancel) {}
         } message: {
-            Text("건강 앱에서 심박수 접근을 허용했는지 확인해 주세요.")
+            Text(store.error?.message ?? "")
+        }
+    }
+}
+
+extension WatchSessionFeature.SessionError {
+    var title: String {
+        switch self {
+        case .couldNotStart: "측정을 시작하지 못했어요"
+        case .interrupted: "측정이 끊겼어요"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .couldNotStart: "건강 앱의 심박수 권한과 iPhone 연결을 확인한 뒤 다시 시작해 주세요."
+        case .interrupted: "운동 세션이 끝났거나 iPhone과 연결이 끊겼어요. 다시 시작해 주세요."
         }
     }
 }
