@@ -7,11 +7,15 @@
   - 프로젝트 규칙: 이 프로젝트에만 있는 규칙. 특정 파일에만 해당하면 .claude/rules/project/에 paths를 달아 둔다
 -->
 
-운동 세트 사이 휴식 시간을 재는 iOS 앱이다. 정해 둔 시간만큼 쉬는 고정 시간 휴식과, Apple Watch로 잰 심박수가 목표 BPM 아래로 내려오면 끝나는 BPM 휴식을 지원한다. Watch 앱은 이후에 붙인다.
+운동 세트 사이 휴식 시간을 재는 iOS 앱이다. 정해 둔 시간만큼 쉬는 고정 시간 휴식과, Apple Watch로 잰 심박수가 목표 BPM 아래로 내려오면 끝나는 BPM 휴식을 지원한다. Watch 앱이 운동 세션으로 심박수를 재서 iPhone에 미러링한다.
 
 ## 구조
 
 - `WorkoutRest/`: iOS 앱 타깃. 의존성을 조립하고 Root 화면을 띄우는 일만 하고 얇게 유지한다.
+- `WorkoutRestWatch Watch App/`: watchOS 앱 타깃(iOS 앱에 포함된다). 측정 화면(`WatchSession`)을 띄우는 일만 한다.
+  - Watch 심박수는 HealthKit 운동 세션 미러링으로 iPhone에 보낸다. Watch 쪽 `WorkoutSessionClient`, iPhone 쪽 `WatchHeartRateClient`
+  - iPhone 앱을 빌드하면 Watch 앱과 그 패키지도 watchOS용으로 함께 빌드된다
+  - DEBUG 시뮬레이터 빌드의 iPhone 앱은 Watch 대신 시뮬레이션 심박수를 쓴다
 - `Packages/`: 로컬 SPM 패키지 `WorkoutRestModules`. 앱의 모듈은 모두 여기에 둔다.
   - `Core`: 도메인을 모르는 공통 유틸 (Extension, Logger 등)
   - `Domain`: Entity, Repository 계약, 여러 기능이나 iOS·Watch가 함께 쓰는 비즈니스 규칙
