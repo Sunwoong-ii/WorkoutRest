@@ -16,10 +16,16 @@ struct WorkoutRestApp: App {
     private let store = Store(initialState: RestTimerFeature.State()) {
         RestTimerFeature()
     } withDependencies: {
-        #if DEBUG
-        // Watch 앱이 생기기 전까지 Watch 연결 상태 화면을 확인할 수 있게 시뮬레이션 심박수를 쓴다.
+        #if DEBUG && targetEnvironment(simulator)
+        // 시뮬레이터에는 실제 Watch가 없어서, 연결 상태 화면을 시뮬레이션 심박수로 확인한다.
         $0.watchHeartRate = .simulated
         #endif
+    }
+
+    init() {
+        // Watch가 운동 세션 미러링을 시작하면 이 앱이 화면 없이 백그라운드로 실행될 수 있다.
+        // 화면이 뜨기 전에도 미러링 시작 핸들러가 있어야 해서 시작할 때 실제 구현을 만들어 둔다.
+        _ = WatchHeartRateClient.liveValue
     }
 
     var body: some Scene {
