@@ -59,19 +59,20 @@ final class MirroredWorkoutReceiver: NSObject, HKWorkoutSessionDelegate, Sendabl
         date: Date
     ) {
         if toState == .ended {
-            publish(.disconnected)
+            disconnect(workoutSession)
         }
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {
-        publish(.disconnected)
+        disconnect(workoutSession)
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: (any Error)?) {
-        publish(.disconnected)
+        disconnect(workoutSession)
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Foundation.Data]) {
+        guard isCurrent(workoutSession) else { return }
         // 형식이 다른 데이터(다른 버전의 Watch 앱 등)는 심박수가 아니므로 버린다.
         let samples = data.flatMap { (try? HeartRatePayload.decode($0)) ?? [] }
         let subscribers = state.withLock { Array($0.heartRateSubscribers.values) }
@@ -86,6 +87,16 @@ final class MirroredWorkoutReceiver: NSObject, HKWorkoutSessionDelegate, Sendabl
         session.delegate = self
         state.withLock { $0.session = session }
         publish(.connected)
+    }
+
+    /// 이전 세션이 늦게 보낸 종료·데이터 콜백이 새 세션의 상태를 바꾸지 않게 한다.
+    private func isCurrent(_ workoutSession: HKWorkoutSession) -> Bool {
+        state.withLock { $0.session === workoutSession }
+    }
+
+    private func disconnect(_ workoutSession: HKWorkoutSession) {
+        guard isCurrent(workoutSession) else { return }
+        publish(.disconnected)
     }
 
     private func publish(_ connection: WatchConnection) {
