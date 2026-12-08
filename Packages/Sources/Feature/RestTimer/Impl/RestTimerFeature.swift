@@ -20,6 +20,8 @@ public struct RestTimerFeature {
         public var latestHeartRate: HeartRateSample?
         /// 가장 최근 휴식의 심박수 회복 기록. 휴식을 새로 시작하면 다시 쌓는다.
         public var recovery: HeartRateRecovery?
+        /// recovery가 몇 세트를 마친 뒤의 휴식인지. 휴식이 끝나면 setNumber는 오르지만 이 값은 남는다.
+        public var recoverySetNumber: Int?
 
         public init(
             fixedDuration: Duration = .seconds(90),
@@ -30,7 +32,8 @@ public struct RestTimerFeature {
             elapsed: Duration = .zero,
             watchConnection: WatchConnection = .disconnected,
             latestHeartRate: HeartRateSample? = nil,
-            recovery: HeartRateRecovery? = nil
+            recovery: HeartRateRecovery? = nil,
+            recoverySetNumber: Int? = nil
         ) {
             self.fixedDuration = fixedDuration
             self.targetBPM = targetBPM
@@ -41,6 +44,7 @@ public struct RestTimerFeature {
             self.watchConnection = watchConnection
             self.latestHeartRate = latestHeartRate
             self.recovery = recovery
+            self.recoverySetNumber = recoverySetNumber
         }
 
         public var mode: RestMode {
@@ -126,6 +130,7 @@ public struct RestTimerFeature {
                 let startedAt = date.now
                 state.status = .resting(startedAt: startedAt)
                 state.elapsed = .zero
+                state.recoverySetNumber = state.setNumber
                 state.recovery = HeartRateRecovery(
                     targetBPM: state.targetBPM,
                     samples: state.latestHeartRate.map { [$0] } ?? []

@@ -41,6 +41,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 3
         }
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
@@ -78,6 +79,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
@@ -116,6 +118,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
         await clock.advance(by: .seconds(1))
         await store.receive(.tick) {
@@ -150,6 +153,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
 
         // When
@@ -161,6 +165,38 @@ struct RestTimerFeatureTests {
         // Then
         await store.finish()
         #expect(scheduled.value.isEmpty)
+    }
+
+    @Test
+    func 휴식이_끝나_세트가_올라도_회복_기록은_휴식한_세트_번호를_가진다() async {
+        // Given: 2세트를 마치고 1초 휴식을 시작한다
+        let clock = TestClock()
+        let now = LockIsolated(start)
+        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(1), setNumber: 2)) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.date = DateGenerator { now.value }
+            $0.restNotification.requestAuthorization = { true }
+            $0.restNotification.scheduleRestEnd = { _ in }
+        }
+        await store.send(.startButtonTapped) {
+            $0.status = .resting(startedAt: self.start)
+            $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 2
+        }
+
+        // When
+        now.setValue(start.addingTimeInterval(1))
+        await clock.advance(by: .seconds(1))
+
+        // Then: 다음 세트로 넘어가도 기록은 2세트 뒤의 휴식이다
+        await store.receive(.tick) {
+            $0.elapsed = .seconds(1)
+            $0.status = .finished
+            $0.setNumber = 3
+        }
+        #expect(store.state.recoverySetNumber == 2)
     }
 
     @Test
@@ -179,6 +215,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
 
         // When: 틱은 한 번만 왔지만 실제로는 100초가 지났다
@@ -210,6 +247,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
 
         // When
@@ -500,6 +538,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115, samples: [atStart])
+            $0.recoverySetNumber = 1
         }
         await store.send(.heartRateReceived(falling)) {
             $0.latestHeartRate = falling
@@ -533,6 +572,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
         }
 
         // When
@@ -571,6 +611,7 @@ struct RestTimerFeatureTests {
         await store.send(.startButtonTapped) {
             $0.status = .finished
             $0.recovery = HeartRateRecovery(targetBPM: 115, samples: [calm])
+            $0.recoverySetNumber = 1
             $0.setNumber = 2
         }
     }

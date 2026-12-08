@@ -169,7 +169,8 @@ extension RestTimerFeature.State {
 
     /// 회복 추이 카드 오른쪽 위 칩.
     var recoveryBadge: String {
-        isHeartRateMode ? "목표: \(targetBPM) BPM 이하" : "\(setNumber)세트"
+        if isHeartRateMode { return "목표: \(targetBPM) BPM 이하" }
+        return recoverySetNumber.map { "\($0)세트 후" } ?? "\(setNumber)세트"
     }
 
     var statusText: String {
