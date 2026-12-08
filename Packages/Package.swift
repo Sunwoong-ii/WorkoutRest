@@ -61,6 +61,7 @@ struct Feature {
 
 let features: [Feature] = [
     Feature(name: "RestTimer"),
+    Feature(name: "WatchSession"),
 ]
 
 // MARK: - Package

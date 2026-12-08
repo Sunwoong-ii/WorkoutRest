@@ -1,0 +1,102 @@
+import ComposableArchitecture
+import Domain
+import Foundation
+import Testing
+import WatchSessionFeatureImpl
+
+@MainActor
+struct WatchSessionFeatureTests {
+    private let sample = HeartRateSample(bpm: 128, date: Date(timeIntervalSince1970: 0))
+
+    @Test
+    func 측정을_시작하면_권한을_받고_세션을_시작해_측정_중이_된다() async {
+        // Given
+        let started = LockIsolated(false)
+        let store = TestStore(initialState: WatchSessionFeature.State()) {
+            WatchSessionFeature()
+        } withDependencies: {
+            $0.workoutSession.requestAuthorization = {}
+            $0.workoutSession.start = { started.setValue(true) }
+            $0.workoutSession.heartRates = { AsyncStream { $0.finish() } }
+        }
+
+        // When
+        await store.send(.startButtonTapped) {
+            $0.status = .starting
+        }
+
+        // Then
+        await store.receive(.sessionStarted) {
+            $0.status = .measuring
+        }
+        #expect(started.value)
+    }
+
+    @Test
+    func 측정_중에_심박수를_받으면_최근_심박수로_보여준다() async {
+        // Given
+        let store = TestStore(initialState: WatchSessionFeature.State(status: .measuring)) {
+            WatchSessionFeature()
+        } withDependencies: {
+            $0.workoutSession.heartRates = {
+                AsyncStream {
+                    $0.yield(self.sample)
+                    $0.finish()
+                }
+            }
+        }
+
+        // When
+        await store.send(.sessionStarted)
+
+        // Then
+        await store.receive(.heartRateReceived(sample)) {
+            $0.latestHeartRate = self.sample
+        }
+    }
+
+    @Test
+    func 권한을_받지_못하면_측정하지_않고_오류를_보여준다() async {
+        // Given
+        struct Denied: Error {}
+        let store = TestStore(initialState: WatchSessionFeature.State()) {
+            WatchSessionFeature()
+        } withDependencies: {
+            $0.workoutSession.requestAuthorization = { throw Denied() }
+        }
+
+        // When
+        await store.send(.startButtonTapped) {
+            $0.status = .starting
+        }
+
+        // Then
+        await store.receive(.sessionFailed) {
+            $0.status = .idle
+            $0.isShowingError = true
+        }
+    }
+
+    @Test
+    func 측정을_끝내면_세션을_끝내고_대기_상태로_돌아간다() async {
+        // Given
+        let ended = LockIsolated(false)
+        let store = TestStore(
+            initialState: WatchSessionFeature.State(status: .measuring, latestHeartRate: sample)
+        ) {
+            WatchSessionFeature()
+        } withDependencies: {
+            $0.workoutSession.end = { ended.setValue(true) }
+        }
+
+        // When
+        await store.send(.endButtonTapped) {
+            $0.status = .idle
+            $0.latestHeartRate = nil
+        }
+
+        // Then
+        await store.finish()
+        #expect(ended.value)
+    }
+}
