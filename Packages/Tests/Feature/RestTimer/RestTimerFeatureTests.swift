@@ -558,6 +558,43 @@ struct RestTimerFeatureTests {
     }
 
     @Test
+    func BPM_휴식을_시작해도_알림_권한을_요청한다() async {
+        // Given
+        let clock = TestClock()
+        let requested = LockIsolated(0)
+        let store = TestStore(
+            initialState: RestTimerFeature.State(isHeartRateMode: true, watchConnection: .connected)
+        ) {
+            RestTimerFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.date = .constant(start)
+            $0.restNotification.requestAuthorization = {
+                requested.withValue { $0 += 1 }
+                return true
+            }
+            $0.restNotification.cancelRestEnd = {}
+        }
+
+        // When
+        await store.send(.startButtonTapped) {
+            $0.status = .resting(startedAt: self.start)
+            $0.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.recoverySetNumber = 1
+        }
+        // 권한 요청 effect가 돌 수 있게 한 틱 지나게 한 뒤 정지한다
+        await clock.advance(by: .seconds(1))
+        await store.receive(.tick)
+        await store.send(.stopButtonTapped) {
+            $0.status = .waiting
+        }
+        await store.finish()
+
+        // Then: 권한만 받고, 끝나는 시점을 몰라 예약하지는 않는다 (scheduleRestEnd는 기본값이라 불리면 실패)
+        #expect(requested.value == 1)
+    }
+
+    @Test
     func BPM_휴식이_끝나면_바로_종료_알림을_보낸다() async {
         // Given: BPM 휴식 중이고 목표는 115
         let notified = LockIsolated(0)
