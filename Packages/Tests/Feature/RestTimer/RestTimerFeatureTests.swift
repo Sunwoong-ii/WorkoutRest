@@ -62,7 +62,7 @@ struct RestTimerFeatureTests {
     }
 
     @Test
-    func 고정_시간_휴식을_시작하면_끝나는_시각에_맞춰_알림을_예약한다() async {
+    func 시간_버튼을_연속으로_눌러도_첫_휴식_종료_알림만_예약한다() async {
         // Given
         let clock = TestClock()
         let now = LockIsolated(start)
@@ -78,11 +78,12 @@ struct RestTimerFeatureTests {
         }
 
         // When
-        await store.send(.startButtonTapped) {
+        await store.send(.presetTapped(.seconds(90))) {
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
             $0.recoverySetNumber = 1
         }
+        await store.send(.presetTapped(.seconds(30)))
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
         await store.receive(.tick) {
