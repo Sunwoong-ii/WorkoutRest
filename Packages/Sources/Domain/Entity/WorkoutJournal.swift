@@ -1,0 +1,40 @@
+import Foundation
+
+public enum WorkoutOptions {
+    /// iPhone 화면, 심박수 구독, 미러링과 Watch 측정 화면을 함께 전환한다.
+    public static let watchEnabled = false
+}
+
+public struct RestRecord: Codable, Equatable, Sendable {
+    public let startedAt: Date
+    public let seconds: Int
+
+    public init(startedAt: Date, seconds: Int) {
+        self.startedAt = startedAt
+        self.seconds = seconds
+    }
+}
+
+public struct WorkoutRecord: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let name: String
+    public let endedAt: Date
+    public let rests: [RestRecord]
+
+    public init(id: UUID, name: String, endedAt: Date, rests: [RestRecord]) {
+        self.id = id
+        self.name = name
+        self.endedAt = endedAt
+        self.rests = rests
+    }
+}
+
+/// 진행 중인 휴식은 시작 시각으로 복구한다. 매초 파일을 다시 쓰지 않는다.
+public struct WorkoutJournal: Codable, Equatable, Sendable {
+    public var fixedSeconds = 90
+    public var restingSince: Date?
+    public var rests: [RestRecord] = []
+    public var history: [WorkoutRecord] = []
+
+    public init() {}
+}

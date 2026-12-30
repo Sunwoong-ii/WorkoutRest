@@ -352,7 +352,7 @@ struct RestTimerFeatureTests {
     func Watch_연결_상태를_받으면_상태에_반영한다() async {
         // Given
         let store = TestStore(initialState: RestTimerFeature.State()) {
-            RestTimerFeature()
+            RestTimerFeature(watchEnabled: true)
         } withDependencies: {
             $0.watchHeartRate.connectionUpdates = {
                 AsyncStream {
@@ -377,7 +377,7 @@ struct RestTimerFeatureTests {
         // Given
         let sample = HeartRateSample(bpm: 128, date: start)
         let store = TestStore(initialState: RestTimerFeature.State()) {
-            RestTimerFeature()
+            RestTimerFeature(watchEnabled: true)
         } withDependencies: {
             $0.watchHeartRate.connectionUpdates = { AsyncStream { $0.finish() } }
             $0.watchHeartRate.heartRates = {

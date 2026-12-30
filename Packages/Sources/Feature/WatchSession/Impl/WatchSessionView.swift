@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import SwiftUI
+import Domain
 
 public struct WatchSessionView: View {
     let store: StoreOf<WatchSessionFeature>
@@ -9,6 +10,15 @@ public struct WatchSessionView: View {
     }
 
     public var body: some View {
+        if WorkoutOptions.watchEnabled {
+            measurement
+        } else {
+            Label("iPhone에서 운동 휴식을 이용해 주세요.", systemImage: "iphone")
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var measurement: some View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Image(systemName: "heart.fill")

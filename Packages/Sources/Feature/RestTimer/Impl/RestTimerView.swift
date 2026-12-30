@@ -2,109 +2,114 @@ import ComposableArchitecture
 import Domain
 import SwiftUI
 
+extension Color {
+    static let workoutBlue = Color(red: 0.16, green: 0.36, blue: 0.92)
+}
+
 public struct RestTimerView: View {
     @Bindable var store: StoreOf<RestTimerFeature>
-    @ScaledMetric(relativeTo: .largeTitle) private var timeFontSize: CGFloat = 76
+    @ScaledMetric(relativeTo: .largeTitle) private var timeSize: CGFloat = 72
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(store: StoreOf<RestTimerFeature>) {
         self.store = store
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                timerCard
+        VStack(spacing: 24) {
+            if WorkoutOptions.watchEnabled {
+                WatchConnectionBadge(connection: store.watchConnection)
                 if store.watchConnection == .connected {
-                    RecoveryCard(recovery: store.recovery, badge: store.recoveryBadge)
+                    HeartRateSection(bpm: store.latestHeartRate?.bpm)
                 }
             }
-            .padding(16)
+            dial
+            if !store.isResting {
+                RestModeGrid(store: store)
+                if store.isHeartRateMode { targetBPMMenu }
+            }
+            controls
+            if WorkoutOptions.watchEnabled && store.watchConnection == .connected {
+                RecoveryCard(recovery: store.recovery, badge: store.recoveryBadge)
+            }
         }
-        .background(Color(.systemGroupedBackground))
-        .sensoryFeedback(.success, trigger: store.setNumber)
+        .sensoryFeedback(.success, trigger: store.status) { _, next in next == .finished }
         .task { await store.send(.task).finish() }
     }
 
-    private var timerCard: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            header
-            timer
-            if store.watchConnection == .connected {
-                Divider()
-                HeartRateSection(bpm: store.latestHeartRate?.bpm)
-            }
-            RestModeGrid(store: store)
-            startRow
-        }
-        .padding(24)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 28))
+    private var progress: Double {
+        if store.status == .finished { return 0 }
+        guard let remaining = store.remaining else { return 1 }
+        return min(1, Double(remaining.components.seconds) / max(1, Double(store.fixedDuration.components.seconds)))
     }
 
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text("운동휴식")
-                .font(.title2.bold())
-            Text("\(store.setNumber)세트")
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color(.tertiarySystemFill), in: .capsule)
-                .accessibilityIdentifier("restTimer.setNumber")
-            Spacer()
-            WatchConnectionBadge(connection: store.watchConnection)
-        }
-    }
-
-    private var timer: some View {
-        VStack(spacing: 12) {
-            Text(store.timeCaption)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(store.displayedTime.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2))))
-                .font(.system(size: timeFontSize, weight: .heavy, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityLabel(store.displayedTime.koreanText)
-                .accessibilityIdentifier("restTimer.time")
-            statusLabel
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var statusLabel: some View {
-        HStack(spacing: 6) {
+    private var dial: some View {
+        ZStack {
+            Circle().fill(Color(.secondarySystemGroupedBackground))
+            Circle().stroke(Color.workoutBlue.opacity(0.12), lineWidth: 10)
             Circle()
-                .fill(store.isResting ? Color.green : Color.secondary)
-                .frame(width: 6, height: 6)
-            Text(store.statusText)
+                .trim(from: 0, to: progress)
+                .stroke(Color.workoutBlue, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(reduceMotion ? nil : .linear(duration: 0.25), value: progress)
+            VStack(spacing: 12) {
+                Text("\(store.setNumber)세트")
+                    .font(.headline.bold())
+                    .foregroundStyle(Color.workoutBlue)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 6)
+                    .background(Color.workoutBlue.opacity(0.10), in: .capsule)
+                    .accessibilityIdentifier("restTimer.setNumber")
+                Text(store.displayedTime.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2))))
+                    .font(.system(size: timeSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.4)
+                    .lineLimit(1)
+                    .accessibilityLabel(store.displayedTime.koreanText)
+                    .accessibilityIdentifier("restTimer.time")
+                Text(status)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("restTimer.status")
+            }
+            .padding(.horizontal, 20)
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color(.tertiarySystemFill), in: .capsule)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("restTimer.status")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 300)
+        .padding(.vertical, 12)
     }
 
-    private var startRow: some View {
-        HStack(spacing: 12) {
-            if store.isHeartRateMode {
-                targetBPMMenu
-            }
+    private var status: String {
+        switch store.status {
+        case .waiting: "휴식 대기 중"
+        case .resting: store.isHeartRateMode ? "목표 \(store.targetBPM) BPM 이하" : "휴식 중"
+        case .finished: "휴식 완료"
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 12) {
             Button {
-                store.send(store.isResting ? .stopButtonTapped : .startButtonTapped)
+                store.send(store.isResting ? .skipRest : .startButtonTapped)
             } label: {
-                Text(store.isResting ? "휴식 종료" : "휴식 시작")
-                    .font(.headline)
-                    .foregroundStyle(Color(.systemBackground))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .background(Color.primary, in: .capsule)
+                Label(store.isResting ? "다음 세트로" : "휴식 시작", systemImage: store.isResting ? "forward.end.fill" : "play.fill")
+                    .font(.title3.bold())
+                    .frame(maxWidth: .infinity, minHeight: 62)
+                    .foregroundStyle(.white)
+                    .background(Color.workoutBlue, in: .capsule)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("restTimer.startStop")
+            if store.isResting {
+                Button("휴식 취소") { store.send(.stopButtonTapped) }
+                    .frame(minHeight: 44)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("restTimer.cancel")
+            }
         }
     }
 
@@ -154,14 +159,7 @@ private struct WatchConnectionBadge: View {
     }
 }
 
-// MARK: - 화면 표시용 값
-
 extension RestTimerFeature.State {
-    /// 큰 시간 위의 설명.
-    var timeCaption: String {
-        isHeartRateMode ? "경과 시간 (BPM 도달 시 완료)" : "남은 시간 (\(fixedDuration.koreanText) 설정)"
-    }
-
     /// 고정 시간은 남은 시간, BPM 모드는 지난 시간.
     var displayedTime: Duration {
         remaining ?? elapsed
@@ -171,18 +169,6 @@ extension RestTimerFeature.State {
     var recoveryBadge: String {
         if isHeartRateMode { return "목표: \(targetBPM) BPM 이하" }
         return recoverySetNumber.map { "\($0)세트 후" } ?? "\(setNumber)세트"
-    }
-
-    var statusText: String {
-        switch status {
-        case .waiting:
-            guard watchConnection == .connected else { return "휴식 대기 중" }
-            return isHeartRateMode ? "휴식 대기 중 (BPM 모드)" : "휴식 대기 중 (고정 시간 모드)"
-        case .resting:
-            return "휴식 중"
-        case .finished:
-            return "휴식 완료 · 다음 세트를 시작하세요"
-        }
     }
 }
 
@@ -198,30 +184,4 @@ extension Duration {
         default: return "\(minutes)분 \(seconds)초"
         }
     }
-}
-
-#Preview("Watch 연결됨 · BPM 모드") {
-    RestTimerView(
-        store: Store(
-            initialState: RestTimerFeature.State(isHeartRateMode: true, setNumber: 3, watchConnection: .connected)
-        ) {
-            RestTimerFeature()
-        }
-    )
-}
-
-#Preview("Watch 미연결") {
-    RestTimerView(
-        store: Store(initialState: RestTimerFeature.State(setNumber: 3)) {
-            RestTimerFeature()
-        } withDependencies: {
-            $0.watchHeartRate.connectionUpdates = {
-                AsyncStream {
-                    $0.yield(.disconnected)
-                    $0.finish()
-                }
-            }
-            $0.watchHeartRate.heartRates = { AsyncStream { $0.finish() } }
-        }
-    )
 }

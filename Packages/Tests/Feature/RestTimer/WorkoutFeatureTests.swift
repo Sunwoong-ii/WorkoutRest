@@ -1,0 +1,171 @@
+import ComposableArchitecture
+import Domain
+import Foundation
+@testable import RestTimerFeatureImpl
+import Testing
+
+@MainActor
+struct WorkoutFeatureTests {
+    private let start = Date(timeIntervalSince1970: 1_000)
+
+    @Test
+    func 워치가_꺼져_있으면_심박수와_연결_상태를_구독하지_않는다() async {
+        let store = TestStore(initialState: RestTimerFeature.State()) {
+            RestTimerFeature(watchEnabled: false)
+        } withDependencies: {
+            $0.watchHeartRate.connectionUpdates = {
+                Issue.record("연결 구독이 시작됨")
+                return AsyncStream { $0.finish() }
+            }
+            $0.watchHeartRate.heartRates = {
+                Issue.record("심박수 구독이 시작됨")
+                return AsyncStream { $0.finish() }
+            }
+        }
+        await store.send(.task)
+        await store.finish()
+    }
+
+    @Test
+    func 재실행할_때_끝난_휴식은_설정한_시간만_한번_기록한다() async {
+        var initial = WorkoutJournal()
+        initial.fixedSeconds = 42
+        initial.restingSince = start
+        let saved = initial
+        let persisted = LockIsolated(saved)
+        let store = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = .constant(self.start.addingTimeInterval(120))
+            $0.workoutJournal.load = { persisted.value }
+            $0.workoutJournal.save = { persisted.setValue($0) }
+        }
+        await store.send(.task) {
+            $0.loaded = true
+            $0.journal = saved
+            $0.timer.fixedDuration = .seconds(42)
+            $0.timer.status = .resting(startedAt: self.start)
+        }
+        await store.receive(.timer(.resume)) {
+            $0.timer.elapsed = .seconds(120)
+            $0.timer.status = .finished
+            $0.timer.setNumber = 2
+            $0.journal.restingSince = nil
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 42)]
+        }
+        await store.send(.timer(.tick))
+        await store.send(.task)
+        #expect(persisted.value == store.state.journal)
+    }
+
+    @Test
+    func 진행_중인_휴식을_복원하고_일찍_마치면_실제로_쉰_시간을_기록한다() async {
+        let clock = TestClock()
+        let now = LockIsolated(start.addingTimeInterval(8))
+        let cancelled = LockIsolated(false)
+        let saved = LockIsolated(WorkoutJournal())
+        var state = WorkoutFeature.State()
+        state.timer.status = .resting(startedAt: start)
+        state.journal.restingSince = start
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = DateGenerator { now.value }
+            $0.continuousClock = clock
+            $0.workoutJournal.save = { saved.setValue($0) }
+            $0.restNotification.cancelRestEnd = { cancelled.setValue(true) }
+        }
+        await store.send(.timer(.resume)) { $0.timer.elapsed = .seconds(8) }
+        now.setValue(start.addingTimeInterval(9))
+        await clock.advance(by: .seconds(1))
+        await store.receive(.timer(.tick)) { $0.timer.elapsed = .seconds(9) }
+        await store.send(.timer(.skipRest)) {
+            $0.timer.status = .finished
+            $0.timer.setNumber = 2
+            $0.journal.restingSince = nil
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 9)]
+        }
+        await store.finish()
+        #expect(cancelled.value)
+        #expect(saved.value == store.state.journal)
+    }
+
+    @Test
+    func 시간_설정과_시작_시각을_저장하고_취소하면_기록을_남기지_않는다() async {
+        let persisted = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = .constant(self.start)
+            $0.continuousClock = TestClock()
+            $0.restNotification.requestAuthorization = { false }
+            $0.restNotification.cancelRestEnd = {}
+            $0.workoutJournal.save = { persisted.setValue($0) }
+        }
+        await store.send(.timer(.fixedDurationTapped(.zero)))
+        await store.send(.timer(.fixedDurationTapped(.seconds(37)))) {
+            $0.timer.fixedDuration = .seconds(37)
+            $0.journal.fixedSeconds = 37
+        }
+        await store.send(.timer(.startButtonTapped)) {
+            $0.timer.status = .resting(startedAt: self.start)
+            $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.timer.recoverySetNumber = 1
+            $0.journal.restingSince = self.start
+        }
+        #expect(persisted.value.restingSince == start)
+        await store.send(.timer(.stopButtonTapped)) {
+            $0.timer.status = .waiting
+            $0.journal.restingSince = nil
+        }
+        #expect(persisted.value == store.state.journal)
+    }
+
+    @Test
+    func 운동을_저장하면_세트가_초기화되고_원하는_기록만_삭제한다() async {
+        var state = WorkoutFeature.State()
+        let rest = RestRecord(startedAt: start, seconds: 30)
+        state.journal.rests = [rest]
+        state.timer.setNumber = 2
+        state.timer.status = .finished
+        let id = UUID()
+        let end = start.addingTimeInterval(50)
+        let persisted = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.uuid = .constant(id)
+            $0.date = .constant(end)
+            $0.workoutJournal.save = { persisted.setValue($0) }
+        }
+        await store.send(.endWorkout(" 하체 ")) {
+            $0.timer.status = .waiting
+            $0.timer.setNumber = 1
+            $0.journal.rests = []
+            $0.journal.history = [WorkoutRecord(id: id, name: "하체", endedAt: end, rests: [rest])]
+        }
+        #expect(persisted.value == store.state.journal)
+        await store.send(.deleteWorkout(id)) { $0.journal.history = [] }
+        #expect(persisted.value.history.isEmpty)
+    }
+
+    @Test
+    func 저장된_기록을_읽지_못하면_기존_기록을_덮어쓰지_않는다() async {
+        struct Corrupt: Error {}
+        let store = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.load = { throw Corrupt() }
+            $0.workoutJournal.save = { _ in Issue.record("기존 기록 덮어쓰기") }
+        }
+        await store.send(.task) {
+            $0.loaded = true
+            $0.storageError = true
+            $0.storageUnavailable = true
+        }
+        await store.send(.timer(.fixedDurationTapped(.seconds(15)))) {
+            $0.timer.fixedDuration = .seconds(15)
+            $0.journal.fixedSeconds = 15
+        }
+    }
+}

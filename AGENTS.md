@@ -15,7 +15,8 @@
 - `WorkoutRestWatch Watch App/`: watchOS 앱 타깃(iOS 앱에 포함된다). 측정 화면(`WatchSession`)을 띄우는 일만 한다.
   - Watch 심박수는 HealthKit 운동 세션 미러링으로 iPhone에 보낸다. Watch 쪽 `WorkoutSessionClient`, iPhone 쪽 `WatchHeartRateClient`
   - iPhone 앱을 빌드하면 Watch 앱과 그 패키지도 watchOS용으로 함께 빌드된다
-  - DEBUG 시뮬레이터 빌드의 iPhone 앱은 Watch 대신 시뮬레이션 심박수를 쓴다
+  - `Packages/Sources/Domain/Entity/WorkoutJournal.swift`의 `WorkoutOptions.watchEnabled`로 워치 기능을 켜고 끈다. 기본값은 false다. 켰을 때만 DEBUG 시뮬레이터에서 심박수를 시뮬레이션한다.
+- iPhone의 `WorkoutFeature`가 휴식 타이머와 운동 기록을 관리한다. 첫 휴식부터 세트별로 기록하고 운동 종료 시 이력을 저장한다. 시작 시각으로 진행 중인 휴식을 복구한다.
 - `Packages/`: 로컬 SPM 패키지 `WorkoutRestModules`. 앱의 모듈은 모두 여기에 둔다.
   - `Core`: 도메인을 모르는 공통 유틸 (Extension, Logger 등)
   - `Domain`: Entity, Repository 계약, 여러 기능이나 iOS·Watch가 함께 쓰는 비즈니스 규칙

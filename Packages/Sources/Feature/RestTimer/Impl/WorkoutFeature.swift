@@ -1,0 +1,112 @@
+import ComposableArchitecture
+import Domain
+import Foundation
+
+@Reducer
+public struct WorkoutFeature {
+    @ObservableState
+    public struct State: Equatable {
+        public var timer = RestTimerFeature.State()
+        public var journal = WorkoutJournal()
+        var loaded = false
+        var storageUnavailable = false
+        public var storageError = false
+
+        public init() {}
+    }
+
+    public enum Action: Equatable {
+        case task
+        case timer(RestTimerFeature.Action)
+        case endWorkout(String)
+        case deleteWorkout(UUID)
+        case dismissError
+    }
+
+    @Dependency(\.workoutJournal) private var storage
+    @Dependency(\.date.now) private var now
+    @Dependency(\.uuid) private var uuid
+
+    public init() {}
+
+    public var body: some ReducerOf<Self> {
+        Scope(state: \.timer, action: \.timer) {
+            RestTimerFeature()
+        }
+        Reduce { state, action in
+            switch action {
+            case .task:
+                guard !state.loaded else { return .none }
+                state.loaded = true
+                do {
+                    state.journal = try storage.load()
+                } catch {
+                    // 읽지 못한 기록을 빈 값으로 덮어쓰지 않는다.
+                    state.storageUnavailable = true
+                    state.storageError = true
+                }
+                state.timer.fixedDuration = .seconds(state.journal.fixedSeconds)
+                state.timer.setNumber = state.journal.rests.count + 1
+                if let start = state.journal.restingSince {
+                    state.timer.status = .resting(startedAt: start)
+                    return .send(.timer(.resume))
+                }
+                return .none
+
+            case .timer:
+                let previous = state.journal
+                state.journal.fixedSeconds = Int(state.timer.fixedDuration.components.seconds)
+                switch state.timer.status {
+                case let .resting(startedAt):
+                    // 워치가 없는 상태로 재실행할 때 BPM 휴식을 고정 시간으로 복구하지 않는다.
+                    state.journal.restingSince = state.timer.isHeartRateMode ? nil : startedAt
+                case .waiting:
+                    state.journal.restingSince = nil
+                case .finished:
+                    // 타이머가 다음 세트로 넘어간 뒤에도 완료 상태로 다시 액션을 받을 수 있다.
+                    let completedSets = state.timer.setNumber - 1
+                    if completedSets > state.journal.rests.count {
+                        let elapsed = max(0, Int(state.timer.elapsed.components.seconds))
+                        let seconds = state.timer.isHeartRateMode ? elapsed : min(elapsed, state.journal.fixedSeconds)
+                        let start = state.journal.restingSince ?? now.addingTimeInterval(-Double(seconds))
+                        state.journal.rests.append(RestRecord(startedAt: start, seconds: seconds))
+                    }
+                    state.journal.restingSince = nil
+                }
+                guard state.journal != previous else { return .none }
+
+            case let .endWorkout(name):
+                guard !state.timer.isResting, !state.journal.rests.isEmpty else { return .none }
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let record = WorkoutRecord(
+                    id: uuid(),
+                    name: trimmed.isEmpty ? "운동" : trimmed,
+                    endedAt: now,
+                    rests: state.journal.rests
+                )
+                state.journal.history.insert(record, at: 0)
+                state.journal.rests = []
+                state.timer.setNumber = 1
+                state.timer.elapsed = .zero
+                state.timer.status = .waiting
+                state.timer.recovery = nil
+                state.timer.recoverySetNumber = nil
+
+            case let .deleteWorkout(id):
+                state.journal.history.removeAll { $0.id == id }
+
+            case .dismissError:
+                state.storageError = false
+                return .none
+            }
+
+            guard !state.storageUnavailable else { return .none }
+            do {
+                try storage.save(state.journal)
+            } catch {
+                state.storageError = true
+            }
+            return .none
+        }
+    }
+}

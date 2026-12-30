@@ -2,80 +2,123 @@ import ComposableArchitecture
 import Domain
 import SwiftUI
 
-/// 휴식 방식 선택. Watch가 연결되면 4열 칩, 미연결이면 2열 큰 버튼으로 보인다.
 struct RestModeGrid: View {
     let store: StoreOf<RestTimerFeature>
-
-    private var isCompact: Bool {
-        store.watchConnection == .connected
-    }
+    @State private var showsPicker = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("휴식 방식 선택")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text("시간 터치로 즉시 변경")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: isCompact ? 4 : 2),
-                spacing: 10
-            ) {
+            Text("휴식 시간")
+                .font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 10) {
                 ForEach(RestMode.fixedPresets, id: \.self) { duration in
-                    presetButton(duration)
+                    Button {
+                        store.send(.fixedDurationTapped(duration))
+                    } label: {
+                        Text(duration.formatted(.time(pattern: .minuteSecond)))
+                            .monospacedDigit()
+                    }
+                    .buttonStyle(TimeButtonStyle(selected: !store.isHeartRateMode && store.fixedDuration == duration))
+                    .accessibilityLabel(duration.koreanText)
+                    .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
                 }
-                heartRateButton
-            }
-            .disabled(store.isResting)
-        }
-    }
-
-    private func presetButton(_ duration: Duration) -> some View {
-        let isSelected = !store.isHeartRateMode && store.fixedDuration == duration
-        return Button {
-            store.send(.fixedDurationTapped(duration))
-        } label: {
-            Text(duration.formatted(.time(pattern: .minuteSecond)))
-                .font(isCompact ? .body.weight(.semibold) : .title2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(isSelected ? Color(.systemBackground) : Color.primary)
-                .frame(maxWidth: .infinity, minHeight: isCompact ? 48 : 80)
-                .background(isSelected ? Color.primary : Color(.tertiarySystemFill), in: cellShape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(duration.koreanText)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
-    }
-
-    private var heartRateButton: some View {
-        let isAvailable = store.watchConnection == .connected
-        return Button {
-            store.send(.heartRateModeTapped)
-        } label: {
-            Label("BPM", systemImage: "heart.fill")
-                .font(isCompact ? .subheadline.weight(.bold) : .title2.weight(.semibold))
-                .foregroundStyle(isAvailable ? Color(.systemBackground) : Color(.tertiaryLabel))
-                .frame(maxWidth: .infinity, minHeight: isCompact ? 48 : 80)
-                .background(isAvailable ? Color.primary : Color.clear, in: cellShape)
-                .overlay {
-                    if !isAvailable {
-                        cellShape.stroke(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                Button {
+                    showsPicker = true
+                } label: {
+                    if customSelected {
+                        Text(store.fixedDuration.formatted(.time(pattern: .minuteSecond)))
+                    } else {
+                        Image(systemName: "slider.horizontal.3")
                     }
                 }
+                .buttonStyle(TimeButtonStyle(selected: customSelected))
+                .accessibilityLabel(customSelected ? "직접 설정, \(store.fixedDuration.koreanText)" : "휴식 시간 직접 설정")
+                .accessibilityIdentifier("restTimer.custom")
+            }
+            if WorkoutOptions.watchEnabled {
+                Button {
+                    store.send(.heartRateModeTapped)
+                } label: {
+                    Label("BPM 모드", systemImage: "heart.fill")
+                }
+                .buttonStyle(TimeButtonStyle(selected: store.isHeartRateMode))
+                .disabled(store.watchConnection != .connected)
+                .accessibilityIdentifier("restTimer.heartRateMode")
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!isAvailable)
-        .accessibilityLabel("BPM 모드")
-        .accessibilityAddTraits(store.isHeartRateMode ? .isSelected : [])
-        .accessibilityIdentifier("restTimer.heartRateMode")
+        .sheet(isPresented: $showsPicker) {
+            DurationPicker(seconds: Int(store.fixedDuration.components.seconds)) { seconds in
+                store.send(.fixedDurationTapped(.seconds(seconds)))
+            }
+            .presentationDetents([.height(340), .large])
+        }
     }
 
-    private var cellShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: isCompact ? 24 : 20)
+    private var customSelected: Bool {
+        !store.isHeartRateMode && !RestMode.fixedPresets.contains(store.fixedDuration)
+    }
+}
+
+private struct TimeButtonStyle: ButtonStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .minimumScaleFactor(0.75)
+            .lineLimit(1)
+            .foregroundStyle(selected ? Color.workoutBlue : .primary)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(selected ? Color.workoutBlue.opacity(0.11) : Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: 16).stroke(Color.workoutBlue, lineWidth: 1.5)
+                }
+            }
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct DurationPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var minutes: Int
+    @State private var seconds: Int
+    let apply: (Int) -> Void
+
+    init(seconds: Int, apply: @escaping (Int) -> Void) {
+        _minutes = State(initialValue: seconds / 60)
+        _seconds = State(initialValue: seconds % 60)
+        self.apply = apply
+    }
+
+    var body: some View {
+        NavigationStack {
+            HStack {
+                Picker("분", selection: $minutes) {
+                    ForEach(0..<60, id: \.self) { Text("\($0)분") }
+                }
+                Picker("초", selection: $seconds) {
+                    ForEach(0..<60, id: \.self) { Text("\($0)초") }
+                }
+            }
+            .pickerStyle(.wheel)
+            .navigationTitle("휴식 시간 설정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("적용") {
+                        apply(minutes * 60 + seconds)
+                        dismiss()
+                    }
+                    .disabled(minutes == 0 && seconds == 0)
+                    .accessibilityIdentifier("restTimer.applyTime")
+                }
+            }
+        }
     }
 }

@@ -1,0 +1,225 @@
+import ComposableArchitecture
+import Domain
+import SwiftUI
+
+public struct WorkoutView: View {
+    let store: StoreOf<WorkoutFeature>
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showsHistory = false
+    @State private var showsSummary = false
+
+    public init(store: StoreOf<WorkoutFeature>) {
+        self.store = store
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                HStack {
+                    Image(systemName: "dumbbell.fill")
+                        .foregroundStyle(Color.workoutBlue)
+                        .accessibilityHidden(true)
+                    Text("운동 휴식").font(.title2.bold())
+                    Spacer()
+                    Button {
+                        showsHistory = true
+                    } label: {
+                        Label("기록", systemImage: "clock.arrow.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("workout.history")
+                }
+                RestTimerView(store: store.scope(state: \.timer, action: \.timer))
+                if !store.journal.rests.isEmpty {
+                    VStack(spacing: 14) {
+                        HStack {
+                            Text("이번 운동").font(.headline)
+                            Spacer()
+                            if !store.timer.isResting {
+                                Button("운동 종료") { showsSummary = true }
+                                    .font(.body.weight(.semibold))
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("workout.end")
+                            }
+                        }
+                        RestList(rests: store.journal.rests)
+                    }
+                }
+            }
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .padding(22)
+        }
+        .background(Color(.systemGroupedBackground))
+        .task { store.send(.task) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && store.timer.isResting { store.send(.timer(.tick)) }
+        }
+        .sheet(isPresented: $showsHistory) { WorkoutHistory(store: store) }
+        .sheet(isPresented: $showsSummary) {
+            WorkoutSummary(rests: store.journal.rests) { name in
+                store.send(.endWorkout(name))
+            }
+        }
+        .alert("운동 기록을 저장할 수 없어요", isPresented: Binding(
+            get: { store.storageError },
+            set: { if !$0 { store.send(.dismissError) } }
+        )) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text("앱을 닫으면 이번 기록이 사라질 수 있어요.")
+        }
+    }
+}
+
+private struct WorkoutSummary: View {
+    let rests: [RestRecord]
+    let save: (String) -> Void
+    @State private var name = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    TextField("운동 이름 (선택)", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("workout.name")
+                    RestList(rests: rests)
+                }
+                .padding()
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("운동 종료")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("계속하기") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") {
+                        dismiss()
+                        save(name)
+                    }
+                    .accessibilityIdentifier("workout.save")
+                }
+            }
+        }
+    }
+}
+
+private struct WorkoutHistory: View {
+    let store: StoreOf<WorkoutFeature>
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(store.journal.history) { record in
+                NavigationLink {
+                    WorkoutDetail(record: record) {
+                        store.send(.deleteWorkout(record.id))
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(record.name).font(.headline)
+                        Text(record.endedAt.formatted(date: .abbreviated, time: .shortened))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(record.rests.count)세트 · 총 휴식 \(record.rests.total.koreanText)")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .padding(.vertical, 6)
+                }
+                .accessibilityIdentifier("workout.record.\(record.id)")
+            }
+            .overlay {
+                if store.journal.history.isEmpty {
+                    ContentUnavailableView("아직 운동 기록이 없어요", systemImage: "clock.arrow.circlepath",
+                                           description: Text("운동 종료 후 저장한 기록이 여기에 표시돼요."))
+                }
+            }
+            .navigationTitle("운동 기록")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("닫기") { dismiss() }.accessibilityIdentifier("workout.closeHistory")
+                }
+            }
+        }
+    }
+}
+
+private struct WorkoutDetail: View {
+    let record: WorkoutRecord
+    let delete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(record.endedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                RestList(rests: record.rests)
+            }
+            .padding()
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(record.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("기록 삭제", systemImage: "trash", role: .destructive) { confirming = true }
+                    .accessibilityIdentifier("workout.delete")
+            }
+        }
+        .alert("운동 기록을 삭제할까요?", isPresented: $confirming) {
+            Button("삭제", role: .destructive) {
+                dismiss()
+                delete()
+            }
+            .accessibilityIdentifier("workout.confirmDelete")
+            Button("취소", role: .cancel) {}
+        }
+    }
+}
+
+private extension Array where Element == RestRecord {
+    var total: Duration { .seconds(reduce(0) { $0 + $1.seconds }) }
+}
+
+private struct RestList: View {
+    let rests: [RestRecord]
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Text("\(rests.count)세트 완료")
+                Spacer()
+                Text("총 휴식 \(rests.total.koreanText)")
+            }
+            .font(.subheadline.bold())
+            .foregroundStyle(Color.workoutBlue)
+            ForEach(rests.enumerated().reversed(), id: \.element.startedAt) { index, rest in
+                Divider()
+                HStack {
+                    Text("\(index + 1)세트")
+                    Text(rest.startedAt.formatted(date: .omitted, time: .shortened))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Duration.seconds(rest.seconds).formatted(.time(pattern: .minuteSecond)))
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(18)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+    }
+}
+
+#Preview {
+    WorkoutView(store: Store(initialState: WorkoutFeature.State()) { WorkoutFeature() })
+}

@@ -75,6 +75,8 @@ public struct RestTimerFeature {
         case targetBPMChanged(Int)
         case startButtonTapped
         case stopButtonTapped
+        case resume
+        case skipRest
         case tick
         case watchConnectionChanged(WatchConnection)
         case heartRateReceived(HeartRateSample)
@@ -87,12 +89,17 @@ public struct RestTimerFeature {
 
     private enum CancelID { case timer, notification }
 
-    public init() {}
+    private let watchEnabled: Bool
+
+    public init(watchEnabled: Bool = WorkoutOptions.watchEnabled) {
+        self.watchEnabled = watchEnabled
+    }
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
             case .task:
+                guard watchEnabled else { return .none }
                 return .merge(
                     .run { [watchHeartRate] send in
                         for await connection in watchHeartRate.connectionUpdates() {
@@ -107,7 +114,7 @@ public struct RestTimerFeature {
                 )
 
             case let .fixedDurationTapped(duration):
-                guard !state.isResting else { return .none }
+                guard !state.isResting, duration > .zero else { return .none }
                 state.fixedDuration = duration
                 state.isHeartRateMode = false
                 prepareNextRest(&state)
@@ -139,12 +146,7 @@ public struct RestTimerFeature {
                     return finishRest(&state)
                 }
                 return .merge(
-                    .run { [clock] send in
-                        for await _ in clock.timer(interval: .seconds(1)) {
-                            await send(.tick)
-                        }
-                    }
-                    .cancellable(id: CancelID.timer, cancelInFlight: true),
+                    runTimer(),
                     prepareRestEndNotification(for: state.mode, startedAt: startedAt)
                 )
 
@@ -159,12 +161,20 @@ public struct RestTimerFeature {
                     .run { [restNotification] _ in await restNotification.cancelRestEnd() }
                 )
 
-            case .tick:
+            case .resume, .tick, .skipRest:
                 guard case let .resting(startedAt) = state.status else { return .none }
-                // 백그라운드에 있다 돌아와도 맞도록 틱 횟수가 아니라 실제 지난 시간으로 계산한다.
-                state.elapsed = .seconds(Int(date.now.timeIntervalSince(startedAt)))
-                guard state.remaining == .zero else { return .none }
-                return finishRest(&state)
+                // 재실행하거나 백그라운드에서 돌아와도 시작 시각을 기준으로 계산한다.
+                state.elapsed = .seconds(max(0, Int(date.now.timeIntervalSince(startedAt))))
+                if action == .skipRest {
+                    return .merge(
+                        finishRest(&state),
+                        .cancel(id: CancelID.notification),
+                        .run { [restNotification] _ in await restNotification.cancelRestEnd() }
+                    )
+                }
+                if state.remaining == .zero { return finishRest(&state) }
+                // 재실행 시 기존에 예약한 시스템 알림은 그대로 둔다.
+                return action == .resume ? runTimer() : .none
 
             case let .watchConnectionChanged(connection):
                 state.watchConnection = connection
@@ -186,6 +196,15 @@ public struct RestTimerFeature {
                 return .merge(finishRest(&state), notifyRestEndNow())
             }
         }
+    }
+
+    private func runTimer() -> Effect<Action> {
+        .run { [clock] send in
+            for await _ in clock.timer(interval: .seconds(1)) {
+                await send(.tick)
+            }
+        }
+        .cancellable(id: CancelID.timer, cancelInFlight: true)
     }
 
     /// 끝난 휴식의 시간이 새 설정의 화면에 남지 않도록, 휴식 완료 상태를 대기로 되돌린다.
