@@ -4,7 +4,7 @@ import SwiftUI
 
 struct RestModeGrid: View {
     let store: StoreOf<RestTimerFeature>
-    @State private var showsPicker = false
+    @State private var showsSettings = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -12,7 +12,7 @@ struct RestModeGrid: View {
             Text("휴식 시작")
                 .font(.headline)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 10) {
-                ForEach(RestMode.fixedPresets, id: \.self) { duration in
+                ForEach(store.presets, id: \.self) { duration in
                     Button {
                         store.send(.presetTapped(duration))
                     } label: {
@@ -24,17 +24,13 @@ struct RestModeGrid: View {
                     .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
                 }
                 Button {
-                    showsPicker = true
+                    showsSettings = true
                 } label: {
-                    if customSelected {
-                        Text(store.fixedDuration.formatted(.time(pattern: .minuteSecond)))
-                    } else {
-                        Image(systemName: "slider.horizontal.3")
-                    }
+                    Image(systemName: "gearshape")
                 }
-                .buttonStyle(TimeButtonStyle(selected: customSelected))
-                .accessibilityLabel(customSelected ? "직접 설정, \(store.fixedDuration.koreanText)" : "휴식 시간 직접 설정")
-                .accessibilityIdentifier("restTimer.custom")
+                .buttonStyle(TimeButtonStyle(selected: false))
+                .accessibilityLabel("설정")
+                .accessibilityIdentifier("restTimer.settings")
             }
             if WorkoutOptions.watchEnabled {
                 Button {
@@ -47,16 +43,9 @@ struct RestModeGrid: View {
                 .accessibilityIdentifier("restTimer.heartRateMode")
             }
         }
-        .sheet(isPresented: $showsPicker) {
-            DurationPicker(seconds: Int(store.fixedDuration.components.seconds)) { seconds in
-                store.send(.fixedDurationTapped(.seconds(seconds)))
-            }
-            .presentationDetents([.height(340), .large])
+        .sheet(isPresented: $showsSettings) {
+            RestSettingsView(store: store)
         }
-    }
-
-    private var customSelected: Bool {
-        !store.isHeartRateMode && !RestMode.fixedPresets.contains(store.fixedDuration)
     }
 }
 
@@ -78,47 +67,5 @@ private struct TimeButtonStyle: ButtonStyle {
             }
             .opacity(configuration.isPressed ? 0.6 : 1)
             .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-private struct DurationPicker: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var minutes: Int
-    @State private var seconds: Int
-    let apply: (Int) -> Void
-
-    init(seconds: Int, apply: @escaping (Int) -> Void) {
-        _minutes = State(initialValue: seconds / 60)
-        _seconds = State(initialValue: seconds % 60)
-        self.apply = apply
-    }
-
-    var body: some View {
-        NavigationStack {
-            HStack {
-                Picker("분", selection: $minutes) {
-                    ForEach(0..<60, id: \.self) { Text("\($0)분") }
-                }
-                Picker("초", selection: $seconds) {
-                    ForEach(0..<60, id: \.self) { Text("\($0)초") }
-                }
-            }
-            .pickerStyle(.wheel)
-            .navigationTitle("휴식 시간 설정")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("취소") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("적용") {
-                        apply(minutes * 60 + seconds)
-                        dismiss()
-                    }
-                    .disabled(minutes == 0 && seconds == 0)
-                    .accessibilityIdentifier("restTimer.applyTime")
-                }
-            }
-        }
     }
 }

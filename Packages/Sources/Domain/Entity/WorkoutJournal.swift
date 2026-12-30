@@ -31,6 +31,8 @@ public struct WorkoutRecord: Codable, Identifiable, Equatable, Sendable {
 
 /// 진행 중인 휴식은 시작 시각으로 복구한다. 매초 파일을 다시 쓰지 않는다.
 public struct WorkoutJournal: Codable, Equatable, Sendable {
+    // 기존 기록에는 이 키가 없다. nil이면 기본 시간 목록을 사용한다.
+    public var presetSeconds: [Int]?
     public var fixedSeconds = 90
     public var restingSince: Date?
     public var rests: [RestRecord] = []

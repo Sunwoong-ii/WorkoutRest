@@ -8,6 +8,7 @@ public struct RestTimerFeature {
     @ObservableState
     public struct State: Equatable {
         /// 고정 시간 휴식에서 고른 시간. BPM 모드에서 돌아올 때도 이 값을 쓴다.
+        var presets = RestMode.fixedPresets
         public var fixedDuration: Duration
         public var targetBPM: Int
         public var isHeartRateMode: Bool
@@ -70,6 +71,7 @@ public struct RestTimerFeature {
 
     public enum Action: Equatable {
         case task
+        case editPreset(Duration, seconds: Int)
         case presetTapped(Duration)
         case fixedDurationTapped(Duration)
         case heartRateModeTapped
@@ -131,6 +133,15 @@ public struct RestTimerFeature {
                 guard !state.isResting else { return .none }
                 state.targetBPM = bpm
                 prepareNextRest(&state)
+                return .none
+
+            case let .editPreset(original, seconds):
+                let updated = Duration.seconds(seconds)
+                guard (1..<3600).contains(seconds),
+                      let index = state.presets.firstIndex(of: original),
+                      !state.presets.contains(updated) else { return .none }
+                state.presets[index] = updated
+                state.presets.sort()
                 return .none
 
             case let .presetTapped(duration):

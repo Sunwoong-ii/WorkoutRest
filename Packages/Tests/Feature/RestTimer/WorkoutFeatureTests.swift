@@ -168,4 +168,31 @@ struct WorkoutFeatureTests {
             $0.journal.fixedSeconds = 15
         }
     }
+
+    @Test
+    func 시간_편집은_중복과_0초를_거부하고_정렬한_목록을_복원한다() async {
+        let saved = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.save = { saved.setValue($0) }
+        }
+        await store.send(.timer(.editPreset(.seconds(30), seconds: 60)))
+        await store.send(.timer(.editPreset(.seconds(30), seconds: 0)))
+        let seconds = [60, 75, 90, 120, 150, 180, 210]
+        await store.send(.timer(.editPreset(.seconds(30), seconds: 75))) {
+            $0.timer.presets = seconds.map { .seconds($0) }
+            $0.journal.presetSeconds = seconds
+        }
+        let restored = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.load = { saved.value }
+        }
+        await restored.send(.task) {
+            $0.loaded = true
+            $0.timer.presets = seconds.map { .seconds($0) }
+            $0.journal.presetSeconds = seconds
+        }
+    }
 }

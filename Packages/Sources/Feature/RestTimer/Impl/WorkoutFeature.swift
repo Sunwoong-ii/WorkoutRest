@@ -45,6 +45,12 @@ public struct WorkoutFeature {
                     state.storageUnavailable = true
                     state.storageError = true
                 }
+                if let seconds = state.journal.presetSeconds,
+                   seconds.count == RestMode.fixedPresets.count,
+                   Set(seconds).count == seconds.count,
+                   seconds.allSatisfy({ (1..<3600).contains($0) }) {
+                    state.timer.presets = seconds.sorted().map { .seconds($0) }
+                }
                 state.timer.fixedDuration = .seconds(state.journal.fixedSeconds)
                 state.timer.setNumber = state.journal.rests.count + 1
                 if let start = state.journal.restingSince {
@@ -52,6 +58,12 @@ public struct WorkoutFeature {
                     return .send(.timer(.resume))
                 }
                 return .none
+
+            case .timer(.editPreset):
+                let seconds = state.timer.presets.map { Int($0.components.seconds) }
+                let custom = state.timer.presets == RestMode.fixedPresets ? nil : seconds
+                guard state.journal.presetSeconds != custom else { return .none }
+                state.journal.presetSeconds = custom
 
             case .timer:
                 let previous = state.journal
