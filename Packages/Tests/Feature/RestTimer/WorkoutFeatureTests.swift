@@ -195,4 +195,29 @@ struct WorkoutFeatureTests {
             $0.journal.presetSeconds = seconds
         }
     }
+
+    @Test
+    func 초기화하면_시간_목록만_복원하고_진행_중인_휴식과_운동_기록을_유지한다() async {
+        var state = WorkoutFeature.State()
+        let seconds = [20, 60, 90, 120, 150, 180, 210]
+        state.timer.presets = seconds.map { .seconds($0) }
+        state.journal.presetSeconds = seconds
+        state.timer.status = .resting(startedAt: start)
+        state.journal.restingSince = start
+        let rest = RestRecord(startedAt: start.addingTimeInterval(-60), seconds: 30)
+        state.journal.rests = [rest]
+        state.journal.history = [WorkoutRecord(id: UUID(), name: "하체", endedAt: start, rests: [rest])]
+        let journal = state.journal
+        let saved = LockIsolated(journal)
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.save = { saved.setValue($0) }
+        }
+        await store.send(.timer(.resetPresets)) {
+            $0.timer.presets = RestMode.fixedPresets
+            $0.journal.presetSeconds = nil
+        }
+        #expect(saved.value == store.state.journal)
+    }
 }

@@ -71,6 +71,7 @@ public struct RestTimerFeature {
 
     public enum Action: Equatable {
         case task
+        case resetPresets
         case editPreset(Duration, seconds: Int)
         case presetTapped(Duration)
         case fixedDurationTapped(Duration)
@@ -133,6 +134,10 @@ public struct RestTimerFeature {
                 guard !state.isResting else { return .none }
                 state.targetBPM = bpm
                 prepareNextRest(&state)
+                return .none
+
+            case .resetPresets:
+                state.presets = RestMode.fixedPresets
                 return .none
 
             case let .editPreset(original, seconds):

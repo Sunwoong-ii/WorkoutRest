@@ -59,7 +59,7 @@ public struct WorkoutFeature {
                 }
                 return .none
 
-            case .timer(.editPreset):
+            case .timer(.editPreset), .timer(.resetPresets):
                 let seconds = state.timer.presets.map { Int($0.components.seconds) }
                 let custom = state.timer.presets == RestMode.fixedPresets ? nil : seconds
                 guard state.journal.presetSeconds != custom else { return .none }

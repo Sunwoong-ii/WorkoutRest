@@ -5,6 +5,7 @@ import SwiftUI
 struct RestSettingsView: View {
     let store: StoreOf<RestTimerFeature>
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmsReset = false
     @State private var selection: Duration?
 
     var body: some View {
@@ -25,6 +26,20 @@ struct RestSettingsView: View {
                         .accessibilityIdentifier("restSettings.edit.\(duration.components.seconds)")
                     }
                 }
+                Section {
+                    Button("기본값으로 초기화", role: .destructive) {
+                        confirmsReset = true
+                    }
+                    .accessibilityIdentifier("restSettings.reset")
+                }
+            }
+            .alert("휴식 시간을 초기화할까요?", isPresented: $confirmsReset) {
+                Button("취소", role: .cancel) {}
+                    .accessibilityIdentifier("restSettings.cancelReset")
+                Button("초기화", role: .destructive) { store.send(.resetPresets) }
+                    .accessibilityIdentifier("restSettings.confirmReset")
+            } message: {
+                Text("시간 버튼 7개를 기본값으로 되돌립니다. 운동 기록은 그대로 유지됩니다.")
             }
             .navigationTitle("설정")
             .toolbar {
