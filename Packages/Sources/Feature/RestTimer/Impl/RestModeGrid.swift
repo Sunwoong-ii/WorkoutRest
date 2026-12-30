@@ -14,7 +14,7 @@ struct RestModeGrid: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 10) {
                 ForEach(RestMode.fixedPresets, id: \.self) { duration in
                     Button {
-                        store.send(.fixedDurationTapped(duration))
+                        store.send(.presetTapped(duration))
                     } label: {
                         Text(duration.formatted(.time(pattern: .minuteSecond)))
                             .monospacedDigit()

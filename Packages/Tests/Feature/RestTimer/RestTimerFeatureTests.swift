@@ -28,7 +28,7 @@ struct RestTimerFeatureTests {
         // Given
         let clock = TestClock()
         let now = LockIsolated(start)
-        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(2), setNumber: 3)) {
+        let store = TestStore(initialState: RestTimerFeature.State(fixedDuration: .seconds(90), setNumber: 3)) {
             RestTimerFeature()
         } withDependencies: {
             $0.continuousClock = clock
@@ -38,11 +38,13 @@ struct RestTimerFeatureTests {
         }
 
         // When
-        await store.send(.startButtonTapped) {
+        await store.send(.presetTapped(.seconds(2))) {
+            $0.fixedDuration = .seconds(2)
             $0.status = .resting(startedAt: self.start)
             $0.recovery = HeartRateRecovery(targetBPM: 115)
             $0.recoverySetNumber = 3
         }
+        await store.send(.presetTapped(.seconds(60)))
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
         await store.receive(.tick) {

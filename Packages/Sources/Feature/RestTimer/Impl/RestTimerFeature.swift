@@ -70,6 +70,7 @@ public struct RestTimerFeature {
 
     public enum Action: Equatable {
         case task
+        case presetTapped(Duration)
         case fixedDurationTapped(Duration)
         case heartRateModeTapped
         case targetBPMChanged(Int)
@@ -131,6 +132,12 @@ public struct RestTimerFeature {
                 state.targetBPM = bpm
                 prepareNextRest(&state)
                 return .none
+
+            case let .presetTapped(duration):
+                guard !state.isResting, duration > .zero else { return .none }
+                state.fixedDuration = duration
+                state.isHeartRateMode = false
+                fallthrough
 
             case .startButtonTapped:
                 guard !state.isResting else { return .none }

@@ -28,7 +28,9 @@ public struct RestTimerView: View {
                 RestModeGrid(store: store)
                 if store.isHeartRateMode { targetBPMMenu }
             }
-            controls
+            if store.isResting || (WorkoutOptions.watchEnabled && store.isHeartRateMode) {
+                controls
+            }
             if WorkoutOptions.watchEnabled && store.watchConnection == .connected {
                 RecoveryCard(recovery: store.recovery, badge: store.recoveryBadge)
             }
