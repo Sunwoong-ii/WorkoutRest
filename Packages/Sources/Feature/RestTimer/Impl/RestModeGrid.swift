@@ -9,7 +9,7 @@ struct RestModeGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("휴식 시간")
+            Text("휴식 시작")
                 .font(.headline)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 10) {
                 ForEach(RestMode.fixedPresets, id: \.self) { duration in
@@ -65,11 +65,11 @@ private struct TimeButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold))
+            .font(.title3.weight(.semibold))
             .minimumScaleFactor(0.75)
             .lineLimit(1)
             .foregroundStyle(selected ? Color.workoutBlue : .primary)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: 68)
             .background(selected ? Color.workoutBlue.opacity(0.11) : Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
             .overlay {
                 if selected {

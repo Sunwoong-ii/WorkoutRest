@@ -19,7 +19,7 @@ public struct WorkoutView: View {
                     Image(systemName: "dumbbell.fill")
                         .foregroundStyle(Color.workoutBlue)
                         .accessibilityHidden(true)
-                    Text("운동 휴식").font(.title2.bold())
+                    Text("휴식 타이머").font(.title2.bold())
                     Spacer()
                     Button {
                         showsHistory = true
