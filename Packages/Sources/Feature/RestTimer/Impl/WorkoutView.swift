@@ -209,6 +209,8 @@ private struct RestList: View {
                     Text(rest.startedAt.formatted(date: .omitted, time: .shortened))
                         .font(.footnote).foregroundStyle(.secondary)
                     Spacer()
+                    Text("휴식시간")
+                        .font(.caption).foregroundStyle(.secondary)
                     Text(Duration.seconds(rest.seconds).formatted(.time(pattern: .minuteSecond)))
                         .monospacedDigit()
                 }

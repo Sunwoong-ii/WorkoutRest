@@ -69,13 +69,12 @@ public struct RestTimerView: View {
                     .lineLimit(1)
                     .accessibilityLabel(store.displayedTime.koreanText)
                     .accessibilityIdentifier("restTimer.time")
-                Text(status)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("restTimer.status")
+                if store.isResting {
+                    Text(store.isHeartRateMode ? "목표 \(store.targetBPM) BPM 이하" : "휴식 중")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("restTimer.status")
+                }
             }
             .padding(.horizontal, 20)
         }
@@ -83,14 +82,6 @@ public struct RestTimerView: View {
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 300)
         .padding(.vertical, 12)
-    }
-
-    private var status: String {
-        switch store.status {
-        case .waiting: "휴식 대기 중"
-        case .resting: store.isHeartRateMode ? "목표 \(store.targetBPM) BPM 이하" : "휴식 중"
-        case .finished: "휴식 완료"
-        }
     }
 
     private var controls: some View {
@@ -164,7 +155,7 @@ private struct WatchConnectionBadge: View {
 extension RestTimerFeature.State {
     /// 고정 시간은 남은 시간, BPM 모드는 지난 시간.
     var displayedTime: Duration {
-        remaining ?? elapsed
+        isResting ? (remaining ?? elapsed) : .zero
     }
 
     /// 회복 추이 카드 오른쪽 위 칩.

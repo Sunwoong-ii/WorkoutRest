@@ -19,7 +19,7 @@ struct RestModeGrid: View {
                         Text(duration.formatted(.time(pattern: .minuteSecond)))
                             .monospacedDigit()
                     }
-                    .buttonStyle(TimeButtonStyle(selected: !store.isHeartRateMode && store.fixedDuration == duration))
+                    .buttonStyle(TimeButtonStyle(selected: false))
                     .accessibilityLabel(duration.koreanText)
                     .accessibilityIdentifier("restTimer.preset.\(duration.components.seconds)")
                 }

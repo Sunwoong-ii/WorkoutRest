@@ -86,6 +86,7 @@ struct WorkoutFeatureTests {
             $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 9)]
         }
         await store.finish()
+        #expect(store.state.timer.displayedTime == .zero)
         #expect(cancelled.value)
         #expect(saved.value == store.state.journal)
     }
