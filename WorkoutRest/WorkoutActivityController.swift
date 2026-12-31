@@ -10,12 +10,16 @@ final class WorkoutActivityController {
     private var pending: Task<Void, Never>?
 
     // 이전 휴식의 비동기 업데이트가 새 휴식이나 운동 종료를 덮어쓰지 않게 직렬화한다.
-    func sync(_ journal: WorkoutJournal) {
+    @discardableResult
+    func sync(_ journal: WorkoutJournal) -> Task<Void, Never> {
         let previous = pending
-        pending = Task { [weak self] in
+        let next = Task { [weak self] in
             await previous?.value
-            await self?.apply(journal)
+            guard let self else { return }
+            await self.apply(journal)
         }
+        pending = next
+        return next
     }
 
     private func apply(_ journal: WorkoutJournal) async {

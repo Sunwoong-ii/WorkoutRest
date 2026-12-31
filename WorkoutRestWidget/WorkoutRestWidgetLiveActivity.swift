@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -34,8 +35,12 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 }
+                if let rest {
+                    NextSetButton(start: rest.lowerBound)
+                }
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         } dynamicIsland: { context in
             let rest = context.isStale ? nil : context.state.rest
             let number = context.state.visibleSet(isStale: context.isStale)
@@ -70,6 +75,9 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                             }
                             .font(.subheadline)
                         }
+                        if let rest {
+                            NextSetButton(start: rest.lowerBound)
+                        }
                     }
                 }
             } compactLeading: {
@@ -95,5 +103,20 @@ struct WorkoutRestWidgetLiveActivity: Widget {
             }
             .keylineTint(.cyan)
         }
+    }
+}
+
+private struct NextSetButton: View {
+    let start: Date
+
+    var body: some View {
+        Button(intent: NextSetIntent(start: start)) {
+            Label("다음 세트로", systemImage: "forward.end.fill")
+                .font(.subheadline.bold())
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.blue)
+        .accessibilityIdentifier("liveActivity.nextSet")
     }
 }

@@ -6,6 +6,18 @@ struct WorkoutActivityTests {
     typealias State = WorkoutActivityAttributes.ContentState
 
     @Test
+    func 새_휴식이나_종료된_휴식에는_이전_버튼이_적용되지_않는다() {
+        let start = Date(timeIntervalSince1970: 100.125)
+        let state = State(restStart: start, seconds: 90)
+        let id = NextSetIntent.identifier(for: start)
+        #expect(state.canSkip(id: id, now: start.addingTimeInterval(25)))
+        #expect(!state.canSkip(id: id, now: start.addingTimeInterval(90)))
+        #expect(!State(restStart: nil, seconds: 90).canSkip(id: id, now: start))
+        let next = State(restStart: start.addingTimeInterval(30), seconds: 90)
+        #expect(!next.canSkip(id: id, now: start.addingTimeInterval(31)))
+    }
+
+    @Test
     func 만료된_휴식만_다음_세트로_표시한다() {
         let rest = State(restStart: Date(timeIntervalSince1970: 100), seconds: 90, setNumber: 2)
         #expect(rest.visibleSet(isStale: false) == 2)

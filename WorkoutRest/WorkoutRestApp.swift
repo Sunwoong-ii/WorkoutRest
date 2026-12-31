@@ -5,6 +5,7 @@
 //  Created by 김선웅 on 11/11/26.
 //
 
+import AppIntents
 import ComposableArchitecture
 import Data
 import Domain
@@ -25,7 +26,7 @@ private final class RestNotificationDelegate: NSObject, UNUserNotificationCenter
 struct WorkoutRestApp: App {
     private static let notificationDelegate = RestNotificationDelegate()
     @Environment(\.scenePhase) private var scenePhase
-    @State private var activities = WorkoutActivityController()
+    private let activities = WorkoutActivityController()
     private let store = Store(initialState: WorkoutFeature.State()) {
         WorkoutFeature()
     } withDependencies: {
@@ -37,6 +38,18 @@ struct WorkoutRestApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = Self.notificationDelegate
+        let handler = NextSetHandler { [store, activities] id in
+            store.send(.task)
+            let journal = store.journal
+            let state = WorkoutActivityAttributes.ContentState(
+                restStart: journal.restingSince, seconds: journal.fixedSeconds
+            )
+            // 이전 휴식의 잠금화면 버튼이 새 휴식을 종료하지 않도록 한다.
+            guard state.canSkip(id: id, now: .now) else { return }
+            await store.send(.timer(.skipRest)).finish()
+            await activities.sync(store.journal).value
+        }
+        AppDependencyManager.shared.add(dependency: handler)
         // Watch가 운동 세션 미러링을 시작하면 이 앱이 화면 없이 백그라운드로 실행될 수 있다.
         // 화면이 뜨기 전에도 미러링 시작 핸들러가 있어야 해서 시작할 때 실제 구현을 만들어 둔다.
         if WorkoutOptions.watchEnabled { _ = WatchHeartRateClient.liveValue }

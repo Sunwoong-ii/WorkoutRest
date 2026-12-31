@@ -6,6 +6,11 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
         let rest: ClosedRange<Date>?
         let setNumber: Int
 
+        func canSkip(id: String, now: Date) -> Bool {
+            guard let rest, now >= rest.lowerBound, now < rest.upperBound else { return false }
+            return NextSetIntent.identifier(for: rest.lowerBound) == id
+        }
+
         func visibleSet(isStale: Bool) -> Int {
             setNumber + (isStale && rest != nil ? 1 : 0)
         }
