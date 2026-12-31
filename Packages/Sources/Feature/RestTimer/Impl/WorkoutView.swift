@@ -62,8 +62,8 @@ public struct WorkoutView: View {
         }
         .sheet(isPresented: $showsHistory) { WorkoutHistory(store: store) }
         .sheet(isPresented: $showsSummary) {
-            WorkoutSummary(rests: store.journal.rests, discard: { store.send(.discardWorkout) }) { name in
-                store.send(.endWorkout(name))
+            WorkoutSummary(rests: store.journal.rests, discard: { store.send(.discardWorkout) }) { name, memo in
+                store.send(.endWorkout(name, memo: memo))
             }
         }
         .alert("운동 기록을 저장할 수 없어요", isPresented: Binding(
@@ -103,7 +103,8 @@ private struct WorkoutSummary: View {
     let rests: [RestRecord]
     let discard: () -> Void
     @State private var confirmingDiscard = false
-    let save: (String) -> Void
+    let save: (String, String) -> Void
+    @State private var memo = ""
     @State private var name = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -114,6 +115,10 @@ private struct WorkoutSummary: View {
                     TextField("운동 이름 (선택)", text: $name)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("workout.name")
+                    TextField("메모 (선택)", text: $memo, axis: .vertical)
+                        .lineLimit(3...8)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("workout.memo")
                     if !rests.isEmpty { RestList(rests: rests) }
                     Button("기록 없이 종료", role: .destructive) {
                         confirmingDiscard = true
@@ -142,7 +147,7 @@ private struct WorkoutSummary: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("저장") {
                         dismiss()
-                        save(name)
+                        save(name, memo)
                     }
                     .disabled(rests.isEmpty)
                     .accessibilityIdentifier("workout.save")
@@ -203,6 +208,17 @@ private struct WorkoutDetail: View {
                 Text(record.endedAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if let start = record.startedAt {
+                    let elapsed = Duration.seconds(max(0, Int(record.endedAt.timeIntervalSince(start))))
+                    LabeledContent("총 운동시간", value: elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))))
+                        .monospacedDigit()
+                }
+                if let memo = record.memo {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("메모").font(.headline)
+                        Text(memo).textSelection(.enabled)
+                    }
+                }
                 RestList(rests: record.rests)
             }
             .padding()

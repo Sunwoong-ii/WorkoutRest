@@ -148,11 +148,11 @@ struct WorkoutFeatureTests {
             $0.date = .constant(end)
             $0.workoutJournal.save = { persisted.setValue($0) }
         }
-        await store.send(.endWorkout(" 하체 ")) {
+        await store.send(.endWorkout(" 하체 ", memo: "  스쿼트\n5세트 ")) {
             $0.timer.status = .waiting
             $0.timer.setNumber = 1
             $0.journal.rests = []
-            $0.journal.history = [WorkoutRecord(id: id, name: "하체", endedAt: end, rests: [rest])]
+            $0.journal.history = [WorkoutRecord(id: id, name: "하체", endedAt: end, rests: [rest], memo: "스쿼트\n5세트")]
         }
         #expect(persisted.value == store.state.journal)
         await store.send(.deleteWorkout(id)) { $0.journal.history = [] }

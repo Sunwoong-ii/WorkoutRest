@@ -31,7 +31,7 @@ public struct WorkoutFeature {
     public enum Action: Equatable {
         case task
         case timer(RestTimerFeature.Action)
-        case endWorkout(String)
+        case endWorkout(String, memo: String = "")
         case discardWorkout
         case deleteWorkout(UUID)
         case dismissError
@@ -107,15 +107,17 @@ public struct WorkoutFeature {
                 }
                 guard state.journal != previous else { return .none }
 
-            case let .endWorkout(name):
+            case let .endWorkout(name, memo):
                 guard !state.timer.isResting, !state.journal.rests.isEmpty else { return .none }
                 let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let note = memo.trimmingCharacters(in: .whitespacesAndNewlines)
                 let record = WorkoutRecord(
                     id: uuid(),
                     name: trimmed.isEmpty ? "운동" : trimmed,
                     endedAt: now,
                     rests: state.journal.rests,
-                    startedAt: state.journal.workoutStartedAt
+                    startedAt: state.journal.workoutStartedAt,
+                    memo: note.isEmpty ? nil : note
                 )
                 state.journal.history.insert(record, at: 0)
                 state.clearWorkout()
