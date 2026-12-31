@@ -50,6 +50,17 @@ struct WorkoutRestApp: App {
             await activities.sync(store.journal).value
         }
         AppDependencyManager.shared.add(dependency: handler)
+        let presets = RestPresetHandler { [store, activities] id, seconds in
+            store.send(.task)
+            let journal = store.journal
+            guard let start = journal.workoutStartedAt ?? journal.restingSince,
+                  NextSetIntent.identifier(for: start) == id,
+                  store.timer.presets.contains(.seconds(seconds)) else { return }
+            await store.send(.timer(.lockScreenPreset(.seconds(seconds)))).finish()
+            if store.timer.isResting { store.send(.timer(.resume)) }
+            await activities.sync(store.journal).value
+        }
+        AppDependencyManager.shared.add(dependency: presets)
         // Watch가 운동 세션 미러링을 시작하면 이 앱이 화면 없이 백그라운드로 실행될 수 있다.
         // 화면이 뜨기 전에도 미러링 시작 핸들러가 있어야 해서 시작할 때 실제 구현을 만들어 둔다.
         if WorkoutOptions.watchEnabled { _ = WatchHeartRateClient.liveValue }

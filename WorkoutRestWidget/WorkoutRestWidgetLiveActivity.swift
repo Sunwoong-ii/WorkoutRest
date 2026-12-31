@@ -6,44 +6,50 @@ import WidgetKit
 struct WorkoutRestWidgetLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            let rest = context.isStale ? nil : context.state.rest
-            let number = context.state.visibleSet(isStale: context.isStale)
-            VStack(spacing: 10) {
-                HStack {
+            let now = Date.now
+            let rest = context.state.activeRest(at: now)
+            let number = context.state.visibleSet(at: now)
+            VStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Label("\(number)세트", systemImage: "dumbbell.fill")
-                        .font(.headline)
-                        .fixedSize()
-                    Spacer()
+                        .font(.subheadline.bold())
+                    if context.attributes.tracksWorkout {
+                        Text("총 운동시간").font(.caption2)
+                        Text(context.attributes.startedAt, style: .timer)
+                            .font(.caption.monospacedDigit())
+                            .frame(width: 65, alignment: .leading)
+                    }
+                    Spacer(minLength: 0)
                     if let rest {
-                        RestCountdown(interval: rest).font(.title.bold())
+                        RestCountdown(interval: rest)
+                            .font(.headline)
+                            .frame(width: 60)
                     } else {
-                        Text("운동 중").font(.headline)
+                        Text("운동 중").font(.subheadline.bold())
                     }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 if let rest {
                     ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .tint(.blue)
                 }
-                if context.attributes.tracksWorkout {
-                    HStack {
-                        Text("총 운동시간").fixedSize()
-                        Spacer()
-                        Text(context.attributes.startedAt, style: .timer)
-                            .monospacedDigit()
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                }
-                if let rest {
+                if let presets = context.state.presetSeconds {
+                    RestPresetButtons(
+                        workout: context.attributes.startedAt,
+                        seconds: presets,
+                        restStart: rest?.lowerBound
+                    )
+                } else if let rest {
                     NextSetButton(start: rest.lowerBound)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
         } dynamicIsland: { context in
-            let rest = context.isStale ? nil : context.state.rest
-            let number = context.state.visibleSet(isStale: context.isStale)
+            let now = Date.now
+            let rest = context.state.activeRest(at: now)
+            let number = context.state.visibleSet(at: now)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label("\(number)세트", systemImage: "dumbbell.fill")
@@ -118,5 +124,50 @@ private struct NextSetButton: View {
         .buttonStyle(.borderedProminent)
         .tint(.blue)
         .accessibilityIdentifier("liveActivity.nextSet")
+    }
+}
+
+private struct RestPresetButtons: View {
+    let workout: Date
+    let seconds: [Int]
+    let restStart: Date?
+
+    var body: some View {
+        Grid(horizontalSpacing: 5, verticalSpacing: 5) {
+            GridRow { buttons(seconds.prefix(4)) }
+            GridRow {
+                buttons(seconds.dropFirst(4).prefix(3))
+                if let restStart {
+                    Button(intent: NextSetIntent(start: restStart)) {
+                        Text("다음세트")
+                            .font(.caption.bold())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 23)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.blue)
+                    .accessibilityLabel("다음 세트로")
+                    .accessibilityIdentifier("liveActivity.nextSet")
+                }
+            }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 2)
+    }
+
+    private func buttons(_ values: ArraySlice<Int>) -> some View {
+        ForEach(values, id: \.self) { value in
+            Button(intent: RestPresetIntent(workout: workout, seconds: value)) {
+                Text(Duration.seconds(value).formatted(.time(pattern: .minuteSecond)))
+                    .font(.subheadline.bold().monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 23)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("\(value)초 휴식 시작")
+            .accessibilityIdentifier("liveActivity.preset.\(value)")
+        }
     }
 }

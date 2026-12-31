@@ -29,3 +29,32 @@ struct NextSetIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+struct RestPresetHandler: Sendable {
+    let start: @MainActor @Sendable (String, Int) async -> Void
+}
+
+struct RestPresetIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource { "휴식 시간 선택" }
+
+    @Parameter(title: "운동 시작 시각")
+    var workoutID: String
+
+    @Parameter(title: "휴식 시간(초)")
+    var seconds: Int
+
+    @Dependency private var handler: RestPresetHandler
+
+    init() {}
+
+    init(workout: Date, seconds: Int) {
+        workoutID = NextSetIntent.identifier(for: workout)
+        self.seconds = seconds
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await handler.start(workoutID, seconds)
+        return .result()
+    }
+}

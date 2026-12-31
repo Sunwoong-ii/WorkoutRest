@@ -18,17 +18,28 @@ struct WorkoutActivityTests {
     }
 
     @Test
+    func 이전_만료_신호가_와도_새_휴식의_다음세트_버튼은_유지된다() {
+        let start = Date(timeIntervalSince1970: 10)
+        let reset = State(restStart: start, seconds: 90)
+        #expect(reset.activeRest(at: Date(timeIntervalSince1970: 30)) == reset.rest)
+        #expect(reset.visibleSet(at: Date(timeIntervalSince1970: 30)) == 1)
+        #expect(reset.activeRest(at: Date(timeIntervalSince1970: 100)) == nil)
+    }
+
+    @Test
     func 만료된_휴식만_다음_세트로_표시한다() {
         let rest = State(restStart: Date(timeIntervalSince1970: 100), seconds: 90, setNumber: 2)
-        #expect(rest.visibleSet(isStale: false) == 2)
-        #expect(rest.visibleSet(isStale: true) == 3)
-        #expect(State(restStart: nil, seconds: 90, setNumber: 3).visibleSet(isStale: true) == 3)
+        #expect(rest.visibleSet(at: Date(timeIntervalSince1970: 189)) == 2)
+        #expect(rest.visibleSet(at: Date(timeIntervalSince1970: 190)) == 3)
+        #expect(State(restStart: nil, seconds: 90, setNumber: 3).visibleSet(at: Date(timeIntervalSince1970: 190)) == 3)
     }
 
     @Test
     func 잠금화면은_저장된_시작시각을_기준으로_남은_시간을_계산한다() throws {
         let start = Date(timeIntervalSince1970: 100)
-        let state = State(restStart: start, seconds: 90)
+        let presets = [15, 30, 60, 90, 120, 180, 210]
+        let state = State(restStart: start, seconds: 90, presetSeconds: presets)
+        #expect(state.presetSeconds == presets)
         #expect(state.rest?.upperBound == start.addingTimeInterval(90))
         let data = try JSONEncoder().encode(state)
         #expect(try JSONDecoder().decode(State.self, from: data) == state)
