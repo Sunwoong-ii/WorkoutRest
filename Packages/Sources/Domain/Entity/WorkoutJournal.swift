@@ -18,12 +18,19 @@ public struct RestRecord: Codable, Equatable, Sendable {
 public struct WorkoutRecord: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let name: String
+    public let startedAt: Date?
+    public let memo: String?
     public let endedAt: Date
     public let rests: [RestRecord]
 
-    public init(id: UUID, name: String, endedAt: Date, rests: [RestRecord]) {
+    public init(
+        id: UUID, name: String, endedAt: Date, rests: [RestRecord],
+        startedAt: Date? = nil, memo: String? = nil
+    ) {
         self.id = id
         self.name = name
+        self.startedAt = startedAt
+        self.memo = memo
         self.endedAt = endedAt
         self.rests = rests
     }
@@ -34,6 +41,7 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     // 기존 기록에는 이 키가 없다. nil이면 기본 시간 목록을 사용한다.
     public var presetSeconds: [Int]?
     public var fixedSeconds = 90
+    public var workoutStartedAt: Date?
     public var restingSince: Date?
     public var rests: [RestRecord] = []
     public var history: [WorkoutRecord] = []
