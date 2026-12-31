@@ -13,12 +13,26 @@ public struct WorkoutFeature {
         public var storageError = false
 
         public init() {}
+
+        var hasWorkout: Bool { journal.workoutStartedAt != nil || !journal.rests.isEmpty }
+
+        mutating func clearWorkout() {
+            journal.workoutStartedAt = nil
+            journal.restingSince = nil
+            journal.rests = []
+            timer.setNumber = 1
+            timer.elapsed = .zero
+            timer.status = .waiting
+            timer.recovery = nil
+            timer.recoverySetNumber = nil
+        }
     }
 
     public enum Action: Equatable {
         case task
         case timer(RestTimerFeature.Action)
         case endWorkout(String)
+        case discardWorkout
         case deleteWorkout(UUID)
         case dismissError
     }
@@ -65,11 +79,17 @@ public struct WorkoutFeature {
                 guard state.journal.presetSeconds != custom else { return .none }
                 state.journal.presetSeconds = custom
 
-            case .timer:
+            case let .timer(timerAction):
                 let previous = state.journal
                 state.journal.fixedSeconds = Int(state.timer.fixedDuration.components.seconds)
                 switch state.timer.status {
                 case let .resting(startedAt):
+                    switch timerAction {
+                    case .presetTapped, .startButtonTapped:
+                        if !state.hasWorkout { state.journal.workoutStartedAt = startedAt }
+                    default:
+                        break
+                    }
                     // 워치가 없는 상태로 재실행할 때 BPM 휴식을 고정 시간으로 복구하지 않는다.
                     state.journal.restingSince = state.timer.isHeartRateMode ? nil : startedAt
                 case .waiting:
@@ -94,15 +114,15 @@ public struct WorkoutFeature {
                     id: uuid(),
                     name: trimmed.isEmpty ? "운동" : trimmed,
                     endedAt: now,
-                    rests: state.journal.rests
+                    rests: state.journal.rests,
+                    startedAt: state.journal.workoutStartedAt
                 )
                 state.journal.history.insert(record, at: 0)
-                state.journal.rests = []
-                state.timer.setNumber = 1
-                state.timer.elapsed = .zero
-                state.timer.status = .waiting
-                state.timer.recovery = nil
-                state.timer.recoverySetNumber = nil
+                state.clearWorkout()
+
+            case .discardWorkout:
+                guard !state.timer.isResting, state.hasWorkout else { return .none }
+                state.clearWorkout()
 
             case let .deleteWorkout(id):
                 state.journal.history.removeAll { $0.id == id }

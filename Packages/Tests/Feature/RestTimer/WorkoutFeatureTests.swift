@@ -113,6 +113,7 @@ struct WorkoutFeatureTests {
             $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
             $0.timer.recoverySetNumber = 1
             $0.journal.restingSince = self.start
+            $0.journal.workoutStartedAt = self.start
         }
         #expect(persisted.value.restingSince == start)
         await store.send(.timer(.stopButtonTapped)) {
@@ -120,6 +121,14 @@ struct WorkoutFeatureTests {
             $0.journal.restingSince = nil
         }
         #expect(persisted.value == store.state.journal)
+        #expect(persisted.value.workoutStartedAt == start)
+        await store.send(.discardWorkout) {
+            $0.journal.workoutStartedAt = nil
+            $0.timer.recovery = nil
+            $0.timer.recoverySetNumber = nil
+        }
+        #expect(persisted.value == store.state.journal)
+        #expect(persisted.value.history.isEmpty)
     }
 
     @Test

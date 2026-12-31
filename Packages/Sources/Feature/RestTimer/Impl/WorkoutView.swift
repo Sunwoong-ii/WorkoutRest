@@ -33,8 +33,9 @@ public struct WorkoutView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("workout.history")
                 }
+                WorkoutClock(startedAt: store.journal.workoutStartedAt)
                 RestTimerView(store: store.scope(state: \.timer, action: \.timer))
-                if !store.journal.rests.isEmpty {
+                if store.hasWorkout {
                     VStack(spacing: 14) {
                         HStack {
                             Text("이번 운동").font(.headline)
@@ -61,7 +62,7 @@ public struct WorkoutView: View {
         }
         .sheet(isPresented: $showsHistory) { WorkoutHistory(store: store) }
         .sheet(isPresented: $showsSummary) {
-            WorkoutSummary(rests: store.journal.rests) { name in
+            WorkoutSummary(rests: store.journal.rests, discard: { store.send(.discardWorkout) }) { name in
                 store.send(.endWorkout(name))
             }
         }
@@ -76,8 +77,32 @@ public struct WorkoutView: View {
     }
 }
 
+private struct WorkoutClock: View {
+    let startedAt: Date?
+
+    var body: some View {
+        HStack {
+            Text("총 운동시간").font(.subheadline)
+            Spacer()
+            if let startedAt {
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    let elapsed = Duration.seconds(max(0, Int(context.date.timeIntervalSince(startedAt))))
+                    Text(elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))))
+                }
+            } else {
+                Text("00:00:00")
+            }
+        }
+        .font(.title3.bold().monospacedDigit())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("workout.elapsed")
+    }
+}
+
 private struct WorkoutSummary: View {
     let rests: [RestRecord]
+    let discard: () -> Void
+    @State private var confirmingDiscard = false
     let save: (String) -> Void
     @State private var name = ""
     @Environment(\.dismiss) private var dismiss
@@ -89,7 +114,21 @@ private struct WorkoutSummary: View {
                     TextField("운동 이름 (선택)", text: $name)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("workout.name")
-                    RestList(rests: rests)
+                    if !rests.isEmpty { RestList(rests: rests) }
+                    Button("기록 없이 종료", role: .destructive) {
+                        confirmingDiscard = true
+                    }
+                    .accessibilityIdentifier("workout.discard")
+                    .alert("기록 없이 운동을 종료할까요?", isPresented: $confirmingDiscard) {
+                        Button("취소", role: .cancel) {}
+                        Button("기록 없이 종료", role: .destructive) {
+                            discard()
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("workout.confirmDiscard")
+                    } message: {
+                        Text("이번 운동의 시간과 세트 정보가 사라집니다.")
+                    }
                 }
                 .padding()
             }
@@ -105,6 +144,7 @@ private struct WorkoutSummary: View {
                         dismiss()
                         save(name)
                     }
+                    .disabled(rests.isEmpty)
                     .accessibilityIdentifier("workout.save")
                 }
             }
