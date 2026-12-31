@@ -36,16 +36,64 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                 }
             }
             .padding()
-        } dynamicIsland: { _ in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { Text("휴식 타이머") }
+        } dynamicIsland: { context in
+            let rest = context.isStale ? nil : context.state.rest
+            let number = context.state.visibleSet(isStale: context.isStale)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("\(number)세트", systemImage: "dumbbell.fill")
+                        .font(.headline)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if let rest {
+                        RestCountdown(interval: rest)
+                            .font(.title2.bold())
+                            .frame(width: 92)
+                    } else {
+                        Text("운동 중")
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 8) {
+                        if let rest {
+                            ProgressView(timerInterval: rest, countsDown: true) {
+                                EmptyView()
+                            } currentValueLabel: { EmptyView() }
+                            .tint(.cyan)
+                        }
+                        if context.attributes.tracksWorkout {
+                            HStack {
+                                Text("총 운동시간").fixedSize()
+                                Text(context.attributes.startedAt, style: .timer)
+                                    .monospacedDigit()
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            .font(.subheadline)
+                        }
+                    }
+                }
             } compactLeading: {
-                Image(systemName: "dumbbell.fill")
+                Image(systemName: "dumbbell.fill").foregroundStyle(.cyan)
             } compactTrailing: {
-                Image(systemName: "timer")
+                if let rest {
+                    RestCountdown(interval: rest)
+                        .font(.caption.bold())
+                        .frame(width: 42)
+                } else {
+                    Text("\(number)세트").font(.caption.bold())
+                }
             } minimal: {
-                Image(systemName: "timer")
+                if let rest {
+                    ProgressView(timerInterval: rest, countsDown: true) {
+                        EmptyView()
+                    } currentValueLabel: { EmptyView() }
+                    .progressViewStyle(.circular)
+                    .tint(.cyan)
+                } else {
+                    Image(systemName: "dumbbell.fill")
+                }
             }
+            .keylineTint(.cyan)
         }
     }
 }
