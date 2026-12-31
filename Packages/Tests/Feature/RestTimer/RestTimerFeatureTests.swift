@@ -44,7 +44,6 @@ struct RestTimerFeatureTests {
             $0.recovery = HeartRateRecovery(targetBPM: 115)
             $0.recoverySetNumber = 3
         }
-        await store.send(.presetTapped(.seconds(60)))
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
         await store.receive(.tick) {
@@ -62,7 +61,7 @@ struct RestTimerFeatureTests {
     }
 
     @Test
-    func 시간_버튼을_연속으로_눌러도_첫_휴식_종료_알림만_예약한다() async {
+    func 휴식_중_시간을_바꾸면_같은_세트에서_새_알림을_예약한다() async {
         // Given
         let clock = TestClock()
         let now = LockIsolated(start)
@@ -83,7 +82,6 @@ struct RestTimerFeatureTests {
             $0.recovery = HeartRateRecovery(targetBPM: 115)
             $0.recoverySetNumber = 1
         }
-        await store.send(.presetTapped(.seconds(30)))
         now.setValue(start.addingTimeInterval(1))
         await clock.advance(by: .seconds(1))
         await store.receive(.tick) {
@@ -92,6 +90,14 @@ struct RestTimerFeatureTests {
 
         // Then
         #expect(scheduled.value == [.seconds(90)])
+        await store.send(.presetTapped(.seconds(30))) {
+            $0.fixedDuration = .seconds(30)
+            $0.status = .resting(startedAt: self.start.addingTimeInterval(1))
+            $0.elapsed = .zero
+        }
+        await clock.advance(by: .milliseconds(100))
+        #expect(store.state.remaining == .seconds(30))
+        #expect(scheduled.value == [.seconds(90), .seconds(30)])
         await store.send(.stopButtonTapped) {
             $0.status = .waiting
             $0.elapsed = .zero

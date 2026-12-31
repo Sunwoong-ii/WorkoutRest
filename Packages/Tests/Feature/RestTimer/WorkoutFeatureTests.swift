@@ -9,6 +9,83 @@ struct WorkoutFeatureTests {
     private let start = Date(timeIntervalSince1970: 1_000)
 
     @Test
+    func 잠금화면에서_30초를_90초로_재설정하면_기존_알림부터_해제한다() async {
+        var state = WorkoutFeature.State()
+        state.timer.fixedDuration = .seconds(30)
+        state.timer.status = .resting(startedAt: start)
+        state.journal.fixedSeconds = 30
+        state.journal.restingSince = start
+        state.journal.workoutStartedAt = start
+        let now = LockIsolated(start.addingTimeInterval(10))
+        let pending = LockIsolated<Duration?>(.seconds(20))
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = DateGenerator { now.value }
+            $0.workoutJournal.save = { _ in }
+            $0.restNotification.cancelRestEnd = { pending.setValue(nil) }
+            $0.restNotification.requestAuthorization = {
+                #expect(pending.value == nil)
+                return true
+            }
+            $0.restNotification.scheduleRestEnd = { pending.setValue($0) }
+        }
+        await store.send(.timer(.lockScreenPreset(.seconds(90)))) {
+            $0.timer.fixedDuration = .seconds(90)
+            $0.timer.status = .resting(startedAt: now.value)
+            $0.timer.recoverySetNumber = 1
+            $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.journal.fixedSeconds = 90
+            $0.journal.originalRestStart = self.start
+            $0.journal.restingSince = now.value
+        }
+        await store.finish()
+        #expect(pending.value == .seconds(90))
+        now.setValue(start.addingTimeInterval(30))
+        await store.send(.timer(.tick)) { $0.timer.elapsed = .seconds(20) }
+        #expect(store.state.timer.remaining == .seconds(70))
+        #expect(store.state.timer.setNumber == 1)
+    }
+
+    @Test
+    func 잠금화면에서_같은_시간을_다시_누르면_휴식만_처음부터_잰다() async {
+        var state = WorkoutFeature.State()
+        state.journal.workoutStartedAt = start
+        state.journal.restingSince = start
+        state.timer.status = .resting(startedAt: start)
+        state.timer.elapsed = .seconds(20)
+        let now = LockIsolated(start.addingTimeInterval(20))
+        let saved = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = DateGenerator { now.value }
+            $0.restNotification.requestAuthorization = { false }
+            $0.restNotification.cancelRestEnd = {}
+            $0.workoutJournal.save = { saved.setValue($0) }
+        }
+        await store.send(.timer(.lockScreenPreset(.seconds(90)))) {
+            $0.timer.status = .resting(startedAt: now.value)
+            $0.timer.elapsed = .zero
+            $0.timer.recoverySetNumber = 1
+            $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.journal.originalRestStart = self.start
+            $0.journal.restingSince = now.value
+        }
+        #expect(saved.value == store.state.journal)
+        #expect(store.state.timer.remaining == .seconds(90))
+        now.setValue(start.addingTimeInterval(110))
+        await store.send(.timer(.tick)) {
+            $0.timer.elapsed = .seconds(90)
+            $0.timer.status = .finished
+            $0.timer.setNumber = 2
+            $0.journal.restingSince = nil
+            $0.journal.originalRestStart = nil
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 110)]
+        }
+    }
+
+    @Test
     func 첫_휴식_취소와_재실행_후에도_처음_시각부터_저장하고_조회한다() async throws {
         let initial = try Date("2026-12-30T14:59:30Z", strategy: .iso8601)
         let next = initial.addingTimeInterval(60)

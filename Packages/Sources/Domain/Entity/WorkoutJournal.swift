@@ -43,6 +43,8 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     public var fixedSeconds = 90
     public var workoutStartedAt: Date?
     public var restingSince: Date?
+    /// 시간을 다시 선택해도 실제로 쉰 시간은 같은 세트에 합산한다.
+    public var originalRestStart: Date?
     public var rests: [RestRecord] = []
     public var history: [WorkoutRecord] = []
 

@@ -5,7 +5,16 @@ import UserNotifications
 extension RestNotificationClient: DependencyKey {
     public static let liveValue = RestNotificationClient(
         requestAuthorization: {
-            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral:
+                return true
+            case .notDetermined:
+                return try await center.requestAuthorization(options: [.alert, .sound])
+            default:
+                return false
+            }
         },
         scheduleRestEnd: { after in
             // 시간 간격 트리거는 0초 이하를 받지 않는다.

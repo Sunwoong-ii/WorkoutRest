@@ -8,7 +8,7 @@ public struct RestTimerFeature {
     @ObservableState
     public struct State: Equatable {
         /// 고정 시간 휴식에서 고른 시간. BPM 모드에서 돌아올 때도 이 값을 쓴다.
-        var presets = RestMode.fixedPresets
+        public internal(set) var presets = RestMode.fixedPresets
         public var fixedDuration: Duration
         public var targetBPM: Int
         public var isHeartRateMode: Bool
@@ -74,6 +74,7 @@ public struct RestTimerFeature {
         case resetPresets
         case editPreset(Duration, seconds: Int)
         case presetTapped(Duration)
+        case lockScreenPreset(Duration)
         case fixedDurationTapped(Duration)
         case heartRateModeTapped
         case targetBPMChanged(Int)
@@ -149,14 +150,20 @@ public struct RestTimerFeature {
                 state.presets.sort()
                 return .none
 
-            case let .presetTapped(duration):
-                guard !state.isResting, duration > .zero else { return .none }
+            case let .presetTapped(duration), let .lockScreenPreset(duration):
+                guard duration > .zero, !(state.isResting && state.isHeartRateMode) else { return .none }
+                // 앱이 잠든 사이 만료된 휴식은 먼저 기록한다.
+                if case let .resting(start) = state.status,
+                   date.now.timeIntervalSince(start) >= Double(state.fixedDuration.components.seconds) {
+                    return .concatenate(.send(.tick), .send(action))
+                }
                 state.fixedDuration = duration
                 state.isHeartRateMode = false
                 fallthrough
 
             case .startButtonTapped:
-                guard !state.isResting else { return .none }
+                if action == .startButtonTapped && state.isResting { return .none }
+                let replacingRest = state.isResting
                 let startedAt = date.now
                 state.status = .resting(startedAt: startedAt)
                 state.elapsed = .zero
@@ -168,10 +175,14 @@ public struct RestTimerFeature {
                 if state.isHeartRateMode, state.recovery?.isRecovered == true {
                     return finishRest(&state)
                 }
-                return .merge(
-                    runTimer(),
-                    prepareRestEndNotification(for: state.mode, startedAt: startedAt)
+                let notification = prepareRestEndNotification(
+                    for: state.mode, startedAt: startedAt, replacingRest: replacingRest
                 )
+                if case .lockScreenPreset = action {
+                    // Intent는 알림 예약까지만 기다린 후 별도로 화면 타이머를 재개한다.
+                    return .merge(.cancel(id: CancelID.timer), notification)
+                }
+                return .merge(runTimer(), notification)
 
             case .stopButtonTapped:
                 guard state.isResting else { return .none }
@@ -255,8 +266,16 @@ public struct RestTimerFeature {
     /// 휴식을 시작할 때 알림 권한을 받는다. 고정 시간 휴식이면 끝나는 시각에 알림을 예약해
     /// 앱이 백그라운드여도 알린다. BPM 휴식은 끝나는 시점을 미리 알 수 없어서 권한만 받아 두고,
     /// 끝날 때 notifyRestEndNow로 바로 알린다.
-    private func prepareRestEndNotification(for mode: RestMode, startedAt: Date) -> Effect<Action> {
+    private func prepareRestEndNotification(
+        for mode: RestMode, startedAt: Date, replacingRest: Bool
+    ) -> Effect<Action> {
         .run { [restNotification, date] _ in
+            // 효과 취소만으로는 시스템에 이미 등록한 이전 알림이 없어지지 않는다.
+            try Task.checkCancellation()
+            if replacingRest {
+                await restNotification.cancelRestEnd()
+                try Task.checkCancellation()
+            }
             guard try await restNotification.requestAuthorization() else { return }
             guard case let .fixed(duration) = mode else { return }
             let endsAt = startedAt.addingTimeInterval(duration.timeInterval)

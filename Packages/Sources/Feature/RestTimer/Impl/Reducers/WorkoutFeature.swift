@@ -19,6 +19,7 @@ public struct WorkoutFeature {
         mutating func clearWorkout() {
             journal.workoutStartedAt = nil
             journal.restingSince = nil
+            journal.originalRestStart = nil
             journal.rests = []
             timer.setNumber = 1
             timer.elapsed = .zero
@@ -85,7 +86,10 @@ public struct WorkoutFeature {
                 switch state.timer.status {
                 case let .resting(startedAt):
                     switch timerAction {
-                    case .presetTapped, .startButtonTapped:
+                    case .presetTapped, .lockScreenPreset, .startButtonTapped:
+                        if let previousStart = previous.restingSince, previousStart != startedAt {
+                            state.journal.originalRestStart = previous.originalRestStart ?? previousStart
+                        }
                         if !state.hasWorkout { state.journal.workoutStartedAt = startedAt }
                     default:
                         break
@@ -94,6 +98,7 @@ public struct WorkoutFeature {
                     state.journal.restingSince = state.timer.isHeartRateMode ? nil : startedAt
                 case .waiting:
                     state.journal.restingSince = nil
+                    state.journal.originalRestStart = nil
                 case .finished:
                     // 타이머가 다음 세트로 넘어간 뒤에도 완료 상태로 다시 액션을 받을 수 있다.
                     let completedSets = state.timer.setNumber - 1
@@ -101,9 +106,12 @@ public struct WorkoutFeature {
                         let elapsed = max(0, Int(state.timer.elapsed.components.seconds))
                         let seconds = state.timer.isHeartRateMode ? elapsed : min(elapsed, state.journal.fixedSeconds)
                         let start = state.journal.restingSince ?? now.addingTimeInterval(-Double(seconds))
-                        state.journal.rests.append(RestRecord(startedAt: start, seconds: seconds))
+                        let original = state.journal.originalRestStart ?? start
+                        let priorSeconds = max(0, Int(start.timeIntervalSince(original)))
+                        state.journal.rests.append(RestRecord(startedAt: original, seconds: priorSeconds + seconds))
                     }
                     state.journal.restingSince = nil
+                    state.journal.originalRestStart = nil
                 }
                 guard state.journal != previous else { return .none }
 

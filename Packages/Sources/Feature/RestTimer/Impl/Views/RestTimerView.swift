@@ -24,10 +24,10 @@ public struct RestTimerView: View {
                 }
             }
             dial
-            if !store.isResting {
+            if !store.isResting || !store.isHeartRateMode {
                 RestModeGrid(store: store)
-                if store.isHeartRateMode { targetBPMMenu }
             }
+            if !store.isResting && store.isHeartRateMode { targetBPMMenu }
             if store.isResting || (WorkoutOptions.watchEnabled && store.isHeartRateMode) {
                 controls
             }
