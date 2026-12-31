@@ -158,32 +158,46 @@ private struct WorkoutSummary: View {
 }
 
 private struct WorkoutHistory: View {
+    @State private var selectedDay: Date?
     let store: StoreOf<WorkoutFeature>
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(store.journal.history) { record in
-                NavigationLink {
-                    WorkoutDetail(record: record) {
-                        store.send(.deleteWorkout(record.id))
+            let records = WorkoutDate.records(store.journal.history, on: selectedDay)
+            List {
+                WorkoutCalendar(history: store.journal.history, selection: $selectedDay)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Section {
+                    if records.isEmpty {
+                        Text(selectedDay == nil ? "아직 운동 기록이 없어요" : "이날은 운동 기록이 없어요")
+                            .foregroundStyle(.secondary)
                     }
-                } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(record.name).font(.headline)
-                        Text(record.displayDate.formatted(WorkoutDate.dateTime))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Text("\(record.rests.count)세트 · 총 휴식 \(record.rests.total.koreanText)")
-                            .font(.subheadline.weight(.medium))
+                    ForEach(records) { record in
+                        NavigationLink {
+                            WorkoutDetail(record: record) {
+                                store.send(.deleteWorkout(record.id))
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(record.name).font(.headline)
+                                Text(record.displayDate.formatted(WorkoutDate.dateTime))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                                Text("\(record.rests.count)세트 · 총 휴식 \(record.rests.total.koreanText)")
+                                    .font(.subheadline.weight(.medium))
+                            }
+                            .padding(.vertical, 6)
+                        }
+                        .accessibilityIdentifier("workout.record.\(record.id)")
                     }
-                    .padding(.vertical, 6)
-                }
-                .accessibilityIdentifier("workout.record.\(record.id)")
-            }
-            .overlay {
-                if store.journal.history.isEmpty {
-                    ContentUnavailableView("아직 운동 기록이 없어요", systemImage: "clock.arrow.circlepath",
-                                           description: Text("운동 종료 후 저장한 기록이 여기에 표시돼요."))
+                } header: {
+                    HStack {
+                        Text(selectedDay == nil ? "전체 운동 기록" : "선택한 날짜의 운동")
+                        Spacer()
+                        Button("전체보기") { selectedDay = nil }
+                            .disabled(selectedDay == nil)
+                            .accessibilityIdentifier("calendar.all")
+                    }
                 }
             }
             .navigationTitle("운동 기록")
