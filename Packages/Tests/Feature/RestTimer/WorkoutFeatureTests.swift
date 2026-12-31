@@ -9,6 +9,100 @@ struct WorkoutFeatureTests {
     private let start = Date(timeIntervalSince1970: 1_000)
 
     @Test
+    func 첫_휴식_취소와_재실행_후에도_처음_시각부터_저장하고_조회한다() async throws {
+        let initial = try Date("2026-12-30T14:59:30Z", strategy: .iso8601)
+        let next = initial.addingTimeInterval(60)
+        let now = LockIsolated(initial)
+        let saved = LockIsolated(WorkoutJournal())
+        let clock = TestClock()
+        let id = UUID()
+        let store = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = DateGenerator { now.value }
+            $0.continuousClock = clock
+            $0.workoutJournal.save = { saved.setValue($0) }
+            $0.restNotification.cancelRestEnd = {}
+            $0.restNotification.requestAuthorization = { false }
+        }
+        await store.send(.timer(.presetTapped(.seconds(90)))) {
+            $0.timer.status = .resting(startedAt: initial)
+            $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.timer.recoverySetNumber = 1
+            $0.journal.workoutStartedAt = initial
+            $0.journal.restingSince = initial
+        }
+        await store.send(.timer(.stopButtonTapped)) {
+            $0.timer.status = .waiting
+            $0.journal.restingSince = nil
+        }
+        await store.finish()
+        now.setValue(next)
+        let restored = TestStore(initialState: WorkoutFeature.State()) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.load = { saved.value }
+            $0.workoutJournal.save = { saved.setValue($0) }
+            $0.date = DateGenerator { now.value }
+            $0.uuid = .constant(id)
+            $0.continuousClock = clock
+            $0.restNotification.requestAuthorization = { false }
+            $0.restNotification.cancelRestEnd = {}
+        }
+        await restored.send(.task) {
+            $0.loaded = true
+            $0.journal.workoutStartedAt = initial
+        }
+        await restored.send(.timer(.presetTapped(.seconds(90)))) {
+            $0.timer.status = .resting(startedAt: next)
+            $0.timer.recovery = HeartRateRecovery(targetBPM: 115)
+            $0.timer.recoverySetNumber = 1
+            $0.journal.restingSince = next
+        }
+        let end = next.addingTimeInterval(25)
+        now.setValue(end)
+        let rest = RestRecord(startedAt: next, seconds: 25)
+        await restored.send(.timer(.skipRest)) {
+            $0.timer.elapsed = .seconds(25)
+            $0.timer.status = .finished
+            $0.timer.setNumber = 2
+            $0.journal.restingSince = nil
+            $0.journal.rests = [rest]
+        }
+        #expect(restored.state.timer.displayedTime == .zero)
+        let record = WorkoutRecord(id: id, name: "운동", endedAt: end, rests: [rest], startedAt: initial)
+        await restored.send(.endWorkout("")) {
+            $0.timer = RestTimerFeature.State()
+            $0.journal = WorkoutJournal()
+            $0.journal.history = [record]
+        }
+        #expect(WorkoutDate.records(saved.value.history, on: initial) == [record])
+        #expect(WorkoutDate.records(saved.value.history, on: next).isEmpty)
+    }
+
+    @Test
+    func 기록_없이_종료해도_기록과_설정은_유지한다() async {
+        var state = WorkoutFeature.State()
+        state.journal.history = [WorkoutRecord(id: UUID(), name: "이전 운동", endedAt: start, rests: [])]
+        state.journal.presetSeconds = [20, 60, 90, 120, 150, 180, 210]
+        state.journal.workoutStartedAt = start
+        state.journal.rests = [RestRecord(startedAt: start, seconds: 20)]
+        state.timer.setNumber = 2
+        let saved = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.workoutJournal.save = { saved.setValue($0) }
+        }
+        await store.send(.discardWorkout) {
+            $0.journal.workoutStartedAt = nil
+            $0.journal.rests = []
+            $0.timer.setNumber = 1
+        }
+        #expect(saved.value == store.state.journal)
+    }
+
+    @Test
     func 워치가_꺼져_있으면_심박수와_연결_상태를_구독하지_않는다() async {
         let store = TestStore(initialState: RestTimerFeature.State()) {
             RestTimerFeature(watchEnabled: false)

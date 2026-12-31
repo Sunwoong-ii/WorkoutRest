@@ -81,7 +81,7 @@ public struct RestTimerView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 300)
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)
     }
 
     private var controls: some View {

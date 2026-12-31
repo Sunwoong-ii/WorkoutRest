@@ -14,7 +14,7 @@ public struct WorkoutView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 16) {
                 HStack {
                     Image(systemName: "dumbbell.fill")
                         .foregroundStyle(Color.workoutBlue)
@@ -53,7 +53,8 @@ public struct WorkoutView: View {
             }
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-            .padding(22)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
         }
         .background(Color(.systemGroupedBackground))
         .task { store.send(.task) }

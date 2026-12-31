@@ -14,6 +14,7 @@ struct WorkoutDateTests {
         let legacy = WorkoutRecord(id: UUID(), name: "하체", endedAt: after,
                                    rests: [RestRecord(startedAt: before, seconds: 30)])
         let history = [record, legacy]
+        #expect(WorkoutDate.records(history, on: nil) == history)
         #expect(WorkoutDate.records(history, on: before) == history)
         #expect(WorkoutDate.records(history, on: after).isEmpty)
         #expect(before.formatted(WorkoutDate.dateTime).contains("12월 30일"))
