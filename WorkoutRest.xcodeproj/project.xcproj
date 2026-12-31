@@ -25,7 +25,21 @@
   "files": [
     { "path": "WorkoutRestWatch-Watch-App-Info.plist" },
     { "kind": "folder", "path": "WorkoutActivity", "target-membership": [ "WorkoutRest", "WorkoutRestWidgetExtension" ] },
-    { "kind": "folder", "path": "WorkoutRest", "target-membership": [ "WorkoutRest" ] },
+    {
+      "kind": "folder",
+      "path": "WorkoutRest",
+      "target-membership": [
+        "WorkoutRest",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WorkoutRest",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "WorkoutRestTests", "target-membership": [ "WorkoutRestTests" ] },
     { "kind": "folder", "path": "WorkoutRestUITests", "target-membership": [ "WorkoutRestUITests" ] },
     { "kind": "folder", "path": "WorkoutRestWatch Watch App", "target-membership": [ "WorkoutRestWatch Watch App" ] },
@@ -108,12 +122,12 @@
         "DEVELOPMENT_TEAM": "WNS8Q2P39R",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WorkoutRest/Info.plist",
         "INFOPLIST_KEY_NSHealthShareUsageDescription": "운동 중 심박수를 읽어 휴식이 끝났는지 판단해요.",
         "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "운동 세션을 건강 앱에 기록해요.",
         "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
-        "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "LD_RUNPATH_SEARCH_PATHS": [
