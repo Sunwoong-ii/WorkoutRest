@@ -24,12 +24,33 @@
   ],
   "files": [
     { "path": "WorkoutRestWatch-Watch-App-Info.plist" },
+    { "kind": "folder", "path": "WorkoutActivity", "target-membership": [ "WorkoutRest", "WorkoutRestWidgetExtension" ] },
     { "kind": "folder", "path": "WorkoutRest", "target-membership": [ "WorkoutRest" ] },
     { "kind": "folder", "path": "WorkoutRestTests", "target-membership": [ "WorkoutRestTests" ] },
     { "kind": "folder", "path": "WorkoutRestUITests", "target-membership": [ "WorkoutRestUITests" ] },
     { "kind": "folder", "path": "WorkoutRestWatch Watch App", "target-membership": [ "WorkoutRestWatch Watch App" ] },
-    { "kind": "group", "name": "Frameworks" },
     {
+      "kind": "folder",
+      "path": "WorkoutRestWidget",
+      "target-membership": [
+        "WorkoutRestWidgetExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WorkoutRestWidgetExtension",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Frameworks",
+      "children": [
+        { "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "WorkoutRestWidgetExtension/frameworks" ] },
+        { "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "WorkoutRestWidgetExtension/frameworks" ] },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
@@ -37,6 +58,7 @@
         { "path": "<PRODUCTS>/WorkoutRestTests.xctest", "id": "B683F48230A4A11E00015C45", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/WorkoutRestUITests.xctest", "id": "B683F48C30A4A11E00015C45", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/WorkoutRestWatch Watch App.app", "id": "B6AEA65330C7CDF000B42195", "type": "wrapper.application", "index": false, "target-membership": [ { "build-phase": "WorkoutRest/copy/Embed Watch Content", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WorkoutRestWidgetExtension.appex", "id": "B6AEA6A230E64D6400B42195", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "WorkoutRest/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -48,6 +70,7 @@
       "product-type": "application",
       "dependencies": [
         "WorkoutRestWatch Watch App",
+        "WorkoutRestWidgetExtension",
       ],
       "build-phases": [
         "compile-sources",
@@ -58,6 +81,10 @@
           "name": "Embed Watch Content",
           "bundle-base-path": "build-products-directory",
           "relative-path": "$(CONTENTS_FOLDER_PATH)/Watch",
+        }, {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
         },
       ],
       "package-product-members": [
@@ -83,6 +110,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_NSHealthShareUsageDescription": "운동 중 심박수를 읽어 휴식이 끝났는지 판단해요.",
         "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "운동 세션을 건강 앱에 기록해요.",
+        "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
@@ -222,6 +250,42 @@
         "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "4",
         "WATCHOS_DEPLOYMENT_TARGET": "27.2",
+      },
+    }, {
+      "name": "WorkoutRestWidgetExtension",
+      "id": "B6AEA6A130E64D6400B42195",
+      "product": "Products/WorkoutRestWidgetExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "WNS8Q2P39R",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WorkoutRestWidget/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "WorkoutRestWidget",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.woong.WorkoutRest.WorkoutRestWidget",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
       },
     },
   ],

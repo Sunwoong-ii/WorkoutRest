@@ -24,6 +24,8 @@ private final class RestNotificationDelegate: NSObject, UNUserNotificationCenter
 @main
 struct WorkoutRestApp: App {
     private static let notificationDelegate = RestNotificationDelegate()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var activities = WorkoutActivityController()
     private let store = Store(initialState: WorkoutFeature.State()) {
         WorkoutFeature()
     } withDependencies: {
@@ -43,6 +45,15 @@ struct WorkoutRestApp: App {
     var body: some Scene {
         WindowGroup {
             WorkoutView(store: store)
+                .onChange(of: store.journal) { _, journal in
+                    activities.sync(journal)
+                }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active {
+                        store.send(.task)
+                        activities.sync(store.journal)
+                    }
+                }
         }
     }
 }
