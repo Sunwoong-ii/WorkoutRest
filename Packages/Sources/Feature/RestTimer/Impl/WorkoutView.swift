@@ -171,7 +171,7 @@ private struct WorkoutHistory: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(record.name).font(.headline)
-                        Text(record.endedAt.formatted(date: .abbreviated, time: .shortened))
+                        Text(record.displayDate.formatted(WorkoutDate.dateTime))
                             .font(.subheadline).foregroundStyle(.secondary)
                         Text("\(record.rests.count)세트 · 총 휴식 \(record.rests.total.koreanText)")
                             .font(.subheadline.weight(.medium))
@@ -205,7 +205,7 @@ private struct WorkoutDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(record.endedAt.formatted(date: .abbreviated, time: .shortened))
+                Text(record.displayDate.formatted(WorkoutDate.dateTime))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 if let start = record.startedAt {
@@ -262,7 +262,7 @@ private struct RestList: View {
                 Divider()
                 HStack {
                     Text("\(index + 1)세트")
-                    Text(rest.startedAt.formatted(date: .omitted, time: .shortened))
+                    Text(rest.startedAt.formatted(WorkoutDate.time))
                         .font(.footnote).foregroundStyle(.secondary)
                     Spacer()
                     Text("휴식시간")
