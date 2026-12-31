@@ -6,6 +6,14 @@ extension Color {
     static let workoutBlue = Color(red: 0.16, green: 0.36, blue: 0.92)
 }
 
+struct TimerDialBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 public struct RestTimerView: View {
     @Bindable var store: StoreOf<RestTimerFeature>
     @ScaledMetric(relativeTo: .largeTitle) private var timeSize: CGFloat = 72
@@ -81,6 +89,7 @@ public struct RestTimerView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 300)
+        .anchorPreference(key: TimerDialBounds.self, value: .bounds) { $0 }
         .padding(.vertical, 8)
     }
 

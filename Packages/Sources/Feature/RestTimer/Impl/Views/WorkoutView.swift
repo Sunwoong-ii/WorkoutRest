@@ -5,6 +5,9 @@ import SwiftUI
 public struct WorkoutView: View {
     let store: StoreOf<WorkoutFeature>
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var launchFinished = false
+    @State private var expanding = false
     @State private var showsHistory = false
     @State private var showsSummary = false
 
@@ -57,8 +60,23 @@ public struct WorkoutView: View {
             .padding(.vertical, 14)
         }
         .background(Color(.systemGroupedBackground))
-        .task { store.send(.task) }
+        .overlayPreferenceValue(TimerDialBounds.self) { anchor in
+            if !launchFinished, !reduceMotion, let anchor {
+                GeometryReader { proxy in
+                    launchOverlay(size: proxy.size, dial: proxy[anchor])
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .onAppear {
+            store.send(.task)
+            if reduceMotion || store.hasWorkout || store.timer.isResting || store.storageError {
+                launchFinished = true
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { launchFinished = true }
             if phase == .active && store.timer.isResting { store.send(.timer(.tick)) }
         }
         .sheet(isPresented: $showsHistory) { WorkoutHistory(store: store) }
@@ -74,6 +92,31 @@ public struct WorkoutView: View {
             Button("확인", role: .cancel) {}
         } message: {
             Text("앱을 닫으면 이번 기록이 사라질 수 있어요.")
+        }
+    }
+    private func launchOverlay(size: CGSize, dial: CGRect) -> some View {
+        // 스토리보드는 안전 영역 중앙에 120pt 로고를 배치하고, 링은 이미지 폭의 약 80%를 차지한다.
+        let side = expanding ? min(dial.width, 150) : 120
+        return ZStack {
+            Color.white.ignoresSafeArea()
+                .opacity(expanding ? 0 : 1)
+                .animation(.easeInOut(duration: 0.28).delay(0.27), value: expanding)
+            Image("LaunchLogo")
+                .resizable()
+                .frame(width: side, height: side)
+                .position(x: expanding ? dial.midX : size.width / 2,
+                          y: expanding ? dial.midY : size.height / 2)
+                .animation(.easeInOut(duration: 0.48), value: expanding)
+                .opacity(expanding ? 0 : 1)
+                .animation(.easeOut(duration: 0.2).delay(0.3), value: expanding)
+        }
+        .task {
+            guard !expanding else { return }
+            withAnimation(.linear(duration: 0.55)) {
+                expanding = true
+            } completion: {
+                launchFinished = true
+            }
         }
     }
 }
