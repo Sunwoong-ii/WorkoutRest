@@ -19,7 +19,7 @@ final class WorkoutActivityController {
     }
 
     private func apply(_ journal: WorkoutJournal) async {
-        let start = journal.workoutStartedAt ?? journal.rests.first?.startedAt ?? journal.restingSince
+        let start = journal.workoutStartedAt ?? journal.restingSince
         var current: Session?
         for activity in Session.activities {
             if activity.attributes.startedAt == start, current == nil {
@@ -28,18 +28,16 @@ final class WorkoutActivityController {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
-        guard let start, let restStart = journal.restingSince else {
-            await current?.end(nil, dismissalPolicy: .immediate)
-            return
-        }
-        let end = restStart.addingTimeInterval(Double(journal.fixedSeconds))
-        let state = WorkoutActivityAttributes.ContentState(restStart: restStart, seconds: journal.fixedSeconds)
-        let content = ActivityContent(state: state, staleDate: end)
+        guard let start else { return }
+        let state = WorkoutActivityAttributes.ContentState(
+            restStart: journal.restingSince, seconds: journal.fixedSeconds, setNumber: journal.rests.count + 1
+        )
+        let content = ActivityContent(state: state, staleDate: state.rest?.upperBound)
         if let current {
             if current.content.state != state { await current.update(content) }
-        } else if ActivityAuthorizationInfo().areActivitiesEnabled, end > Date.now {
+        } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             do {
-                _ = try Session.request(attributes: .init(startedAt: start), content: content)
+                _ = try Session.request(attributes: .init(startedAt: start, tracksWorkout: journal.workoutStartedAt != nil), content: content)
             } catch {
                 logger.error("실시간 현황 시작 실패: \(error.localizedDescription)")
             }

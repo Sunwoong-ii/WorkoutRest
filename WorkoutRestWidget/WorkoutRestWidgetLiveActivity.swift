@@ -5,18 +5,34 @@ import WidgetKit
 struct WorkoutRestWidgetLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            VStack(spacing: 12) {
+            let rest = context.isStale ? nil : context.state.rest
+            let number = context.state.visibleSet(isStale: context.isStale)
+            VStack(spacing: 10) {
                 HStack {
-                    Label("휴식 타이머", systemImage: "dumbbell.fill")
+                    Label("\(number)세트", systemImage: "dumbbell.fill")
                         .font(.headline)
+                        .fixedSize()
                     Spacer()
-                    if let rest = context.state.rest {
+                    if let rest {
                         RestCountdown(interval: rest).font(.title.bold())
+                    } else {
+                        Text("운동 중").font(.headline)
                     }
                 }
-                if let rest = context.state.rest {
+                if let rest {
                     ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .tint(.blue)
+                }
+                if context.attributes.tracksWorkout {
+                    HStack {
+                        Text("총 운동시간").fixedSize()
+                        Spacer()
+                        Text(context.attributes.startedAt, style: .timer)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
             }
             .padding()
