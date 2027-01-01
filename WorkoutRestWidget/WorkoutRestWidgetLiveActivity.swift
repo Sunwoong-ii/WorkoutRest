@@ -10,6 +10,7 @@ struct WorkoutRestWidgetLiveActivity: Widget {
             let rest = context.state.activeRest(at: now)
             let number = context.state.visibleSet(at: now)
             let type = context.state.isWorkingSet ? "본세트" : "웜업"
+            // 휴식 중 159pt = 헤더 32 + 진행 막대 4 + 간격 10 + 버튼 두 줄 93 + 여백 20
             VStack(spacing: 5) {
                 HStack(spacing: 6) {
                     Label("\(type) · \(number)세트", systemImage: "dumbbell.fill")
@@ -23,17 +24,20 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     Spacer(minLength: 0)
                     if let rest {
                         RestCountdown(interval: rest)
-                            .font(.headline)
-                            .frame(width: 60)
+                            .font(.system(size: 27, weight: .bold, design: .rounded))
+                            .frame(width: 84)
+                            .layoutPriority(1)
                     } else {
                         Text("운동 중").font(.subheadline.bold())
                     }
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .frame(height: 32)
                 if let rest {
                     ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .tint(.blue)
+                        .frame(height: 4)
                 }
                 if let presets = context.state.presetSeconds {
                     RestPresetButtons(
@@ -48,7 +52,7 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
         } dynamicIsland: { context in
             let now = Date.now
             let rest = context.state.activeRest(at: now)
@@ -149,42 +153,44 @@ private struct RestPresetButtons: View {
                     Button(intent: NextSetIntent(start: restStart)) {
                         actionLabel("다음세트")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.blue)
                     .accessibilityLabel("다음 세트로")
                     .accessibilityIdentifier("liveActivity.nextSet")
                 } else {
                     Button(intent: SetTypeIntent(workout: workout, setNumber: setNumber, working: !isWorkingSet)) {
                         actionLabel(isWorkingSet ? "웜업으로" : "본세트로")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.blue)
                     .accessibilityIdentifier("liveActivity.setType")
                 }
             }
         }
-        .controlSize(.small)
-        .padding(.horizontal, 2)
+        .buttonStyle(.plain)
     }
 
     private func actionLabel(_ title: String) -> some View {
         Text(title)
-            .font(.caption.bold())
+            .font(.system(size: 15, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, minHeight: 23)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .foregroundStyle(.white)
+            .background(.blue, in: .capsule)
+            .contentShape(.capsule)
     }
 
     private func buttons(_ values: ArraySlice<Int>) -> some View {
         ForEach(values, id: \.self) { value in
             Button(intent: RestPresetIntent(workout: workout, seconds: value)) {
                 Text(Duration.seconds(value).formatted(.time(pattern: .minuteSecond)))
-                    .font(.subheadline.bold().monospacedDigit())
+                    .font(.system(size: 19, weight: .bold, design: .rounded).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, minHeight: 23)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .foregroundStyle(.blue)
+                    .background(.blue.opacity(0.16), in: .capsule)
+                    .contentShape(.capsule)
             }
-            .buttonStyle(.bordered)
             .accessibilityLabel("\(value)초 휴식 시작")
             .accessibilityIdentifier("liveActivity.preset.\(value)")
         }
