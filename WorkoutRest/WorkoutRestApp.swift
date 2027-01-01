@@ -80,11 +80,13 @@ struct WorkoutRestApp: App {
             await activities.sync(store.journal).value
         }
         AppDependencyManager.shared.add(dependency: handler)
-        let setType = SetTypeHandler { [store, activities] id, number, working in
+        let setType = SetTypeHandler { [store, activities] id, number, typeID in
             store.send(.task)
             guard let start = store.journal.workoutStartedAt ?? store.journal.restingSince,
-                  NextSetIntent.identifier(for: start) == id else { return }
-            await store.send(.selectSetType(working ? .working : .warmup, setNumber: number)).finish()
+                  NextSetIntent.identifier(for: start) == id,
+                  let type = WorkoutSetType(rawValue: typeID),
+                  type == store.journal.currentSetType.next else { return }
+            await store.send(.selectSetType(type, setNumber: number)).finish()
             await activities.sync(store.journal).value
         }
         AppDependencyManager.shared.add(dependency: setType)

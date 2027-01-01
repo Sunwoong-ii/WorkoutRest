@@ -6,8 +6,12 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
         let rest: ClosedRange<Date>?
         let setNumber: Int
         let presetSeconds: [Int]?
+        // 이전 버전에서 시작한 실시간 현황은 working만 가지고 있다.
         private let working: Bool?
-        var isWorkingSet: Bool { working ?? false }
+        private let typeTitle: String?
+        private let nextType: String?
+        var setTypeTitle: String { typeTitle ?? (working == true ? "본세트" : "웜업") }
+        var nextSetTypeID: String { nextType ?? (working == true ? "unclassified" : "working") }
 
         func canSkip(id: String, now: Date) -> Bool {
             guard let rest, now >= rest.lowerBound, now < rest.upperBound else { return false }
@@ -26,9 +30,11 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
 
         init(
             restStart: Date?, seconds: Int, setNumber: Int = 1,
-            presetSeconds: [Int]? = nil, isWorkingSet: Bool = false
+            presetSeconds: [Int]? = nil, setTypeTitle: String? = nil, nextSetTypeID: String? = nil
         ) {
-            working = isWorkingSet
+            working = nil
+            typeTitle = setTypeTitle
+            nextType = nextSetTypeID
             self.presetSeconds = presetSeconds
             self.setNumber = setNumber
             if let restStart, seconds > 0 {

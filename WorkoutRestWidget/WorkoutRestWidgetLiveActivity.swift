@@ -9,11 +9,29 @@ struct WorkoutRestWidgetLiveActivity: Widget {
             let now = Date.now
             let rest = context.state.activeRest(at: now)
             let number = context.state.visibleSet(at: now)
-            let type = context.state.isWorkingSet ? "본세트" : "웜업"
+            let type = context.state.setTypeTitle
             // 휴식 중 159pt = 헤더 32 + 진행 막대 4 + 간격 10 + 버튼 두 줄 93 + 여백 20
             VStack(spacing: 5) {
                 HStack(spacing: 6) {
-                    Label("\(type) · \(number)세트", systemImage: "dumbbell.fill")
+                    Button(intent: SetTypeIntent(
+                        workout: context.attributes.startedAt,
+                        setNumber: number,
+                        typeID: context.state.nextSetTypeID
+                    )) {
+                        HStack(spacing: 3) {
+                            Text(type).font(.subheadline.bold())
+                            Image(systemName: "arrow.left.arrow.right").font(.caption2.bold())
+                        }
+                        .padding(.horizontal, 9)
+                        .frame(height: 32)
+                        .foregroundStyle(.white)
+                        .background(.blue, in: .capsule)
+                        .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("현재 \(type), 세트 유형 전환")
+                    .accessibilityIdentifier("liveActivity.setType")
+                    Text("\(number)세트")
                         .font(.subheadline.bold())
                     if context.attributes.tracksWorkout {
                         Text("총 운동시간").font(.caption2)
@@ -43,9 +61,7 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     RestPresetButtons(
                         workout: context.attributes.startedAt,
                         seconds: presets,
-                        restStart: rest?.lowerBound,
-                        setNumber: number,
-                        isWorkingSet: context.state.isWorkingSet
+                        restStart: rest?.lowerBound
                     )
                 } else if let rest {
                     NextSetButton(start: rest.lowerBound)
@@ -141,8 +157,6 @@ private struct RestPresetButtons: View {
     let workout: Date
     let seconds: [Int]
     let restStart: Date?
-    let setNumber: Int
-    let isWorkingSet: Bool
 
     var body: some View {
         Grid(horizontalSpacing: 5, verticalSpacing: 5) {
@@ -155,11 +169,6 @@ private struct RestPresetButtons: View {
                     }
                     .accessibilityLabel("다음 세트로")
                     .accessibilityIdentifier("liveActivity.nextSet")
-                } else {
-                    Button(intent: SetTypeIntent(workout: workout, setNumber: setNumber, working: !isWorkingSet)) {
-                        actionLabel(isWorkingSet ? "웜업으로" : "본세트로")
-                    }
-                    .accessibilityIdentifier("liveActivity.setType")
                 }
             }
         }

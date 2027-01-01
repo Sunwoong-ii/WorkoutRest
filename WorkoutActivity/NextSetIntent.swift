@@ -60,7 +60,7 @@ struct RestPresetIntent: LiveActivityIntent {
 }
 
 struct SetTypeHandler: Sendable {
-    let select: @MainActor @Sendable (String, Int, Bool) async -> Void
+    let select: @MainActor @Sendable (String, Int, String) async -> Void
 }
 
 struct SetTypeIntent: LiveActivityIntent {
@@ -72,22 +72,22 @@ struct SetTypeIntent: LiveActivityIntent {
     @Parameter(title: "세트 번호")
     var setNumber: Int
 
-    @Parameter(title: "본세트로 전환")
-    var working: Bool
+    @Parameter(title: "변경할 세트 유형")
+    var typeID: String
 
     @Dependency private var handler: SetTypeHandler
 
     init() {}
 
-    init(workout: Date, setNumber: Int, working: Bool) {
+    init(workout: Date, setNumber: Int, typeID: String) {
         workoutID = NextSetIntent.identifier(for: workout)
         self.setNumber = setNumber
-        self.working = working
+        self.typeID = typeID
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await handler.select(workoutID, setNumber, working)
+        await handler.select(workoutID, setNumber, typeID)
         return .result()
     }
 }

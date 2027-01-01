@@ -6,6 +6,14 @@ struct WorkoutActivityTests {
     typealias State = WorkoutActivityAttributes.ContentState
 
     @Test
+    func 이전_잠금화면의_본세트는_미구분으로_전환한다() throws {
+        let data = Data(#"{"setNumber":1,"working":true}"#.utf8)
+        let state = try JSONDecoder().decode(State.self, from: data)
+        #expect(state.setTypeTitle == "본세트")
+        #expect(state.nextSetTypeID == "unclassified")
+    }
+
+    @Test
     func 새_휴식이나_종료된_휴식에는_이전_버튼이_적용되지_않는다() {
         let start = Date(timeIntervalSince1970: 100.125)
         let state = State(restStart: start, seconds: 90)
@@ -38,8 +46,12 @@ struct WorkoutActivityTests {
     func 잠금화면은_저장된_시작시각을_기준으로_남은_시간을_계산한다() throws {
         let start = Date(timeIntervalSince1970: 100)
         let presets = [15, 30, 60, 90, 120, 180, 210]
-        let state = State(restStart: start, seconds: 90, presetSeconds: presets, isWorkingSet: true)
-        #expect(state.isWorkingSet)
+        let state = State(
+            restStart: start, seconds: 90, presetSeconds: presets,
+            setTypeTitle: "미구분", nextSetTypeID: "warmup"
+        )
+        #expect(state.setTypeTitle == "미구분")
+        #expect(state.nextSetTypeID == "warmup")
         #expect(state.presetSeconds == presets)
         #expect(state.rest?.upperBound == start.addingTimeInterval(90))
         let data = try JSONEncoder().encode(state)
