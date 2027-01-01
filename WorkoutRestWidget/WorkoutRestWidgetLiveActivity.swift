@@ -10,7 +10,7 @@ struct WorkoutRestWidgetLiveActivity: Widget {
             let rest = context.state.activeRest(at: now)
             let number = context.state.visibleSet(at: now)
             let type = context.state.setTypeTitle
-            // 휴식 중 159pt = 헤더 32 + 진행 막대 4 + 간격 10 + 버튼 두 줄 93 + 여백 20
+            // 휴식 중 159pt = 헤더 32 + 진행 막대 4 + 간격 14 + 버튼 두 줄 95 + 여백 14
             VStack(spacing: 5) {
                 HStack(spacing: 6) {
                     Button(intent: SetTypeIntent(
@@ -56,6 +56,7 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .tint(.blue)
                         .frame(height: 4)
+                        .padding(.bottom, 4)
                 }
                 if let presets = context.state.presetSeconds {
                     RestPresetButtons(
@@ -67,8 +68,9 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     NextSetButton(start: rest.lowerBound)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 9)
+            .padding(.vertical, rest == nil ? 9 : 7)
+            .activityBackgroundTint(Color(white: 0.16).opacity(0.8))
         } dynamicIsland: { context in
             let now = Date.now
             let rest = context.state.activeRest(at: now)
@@ -159,7 +161,7 @@ private struct RestPresetButtons: View {
     let restStart: Date?
 
     var body: some View {
-        Grid(horizontalSpacing: 5, verticalSpacing: 5) {
+        Grid(horizontalSpacing: 7, verticalSpacing: 7) {
             GridRow { buttons(seconds.prefix(4)) }
             GridRow {
                 buttons(seconds.dropFirst(4).prefix(3))
@@ -181,9 +183,10 @@ private struct RestPresetButtons: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity)
-            .frame(height: 44)
+            .frame(height: 42)
             .foregroundStyle(.white)
             .background(.blue, in: .capsule)
+            .padding(1)
             .contentShape(.capsule)
     }
 
@@ -195,9 +198,10 @@ private struct RestPresetButtons: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundStyle(.blue)
-                    .background(.blue.opacity(0.16), in: .capsule)
+                    .frame(height: 42)
+                    .foregroundStyle(.white)
+                    .background(Color(red: 0.35, green: 0.40, blue: 0.47).opacity(0.68), in: .capsule)
+                    .padding(1)
                     .contentShape(.capsule)
             }
             .accessibilityLabel("\(value)초 휴식 시작")
