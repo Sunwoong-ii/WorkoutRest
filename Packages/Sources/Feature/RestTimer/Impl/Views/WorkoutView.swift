@@ -141,6 +141,7 @@ private struct WorkoutClock: View {
                 Text("00:00:00")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("workout.elapsed")
     }
 }
@@ -153,8 +154,6 @@ private struct WorkoutTimeRow<Content: View>: View {
             Text("총 운동시간").font(.headline)
             content().font(.title3.bold().monospacedDigit())
         }
-        .foregroundStyle(.primary)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -296,10 +295,7 @@ private struct WorkoutDetail: View {
                 Text(record.displayDate.formatted(WorkoutDate.dateTime))
                     .font(.body.weight(.medium))
                     .foregroundStyle(.primary)
-                if let time = record.workoutTimeText {
-                    WorkoutTimeRow { Text(time) }
-                }
-                RestSummary(rests: record.rests)
+                WorkoutDetailSummary(record: record)
                 if let memo = record.memo {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -336,6 +332,46 @@ private extension Array where Element == RestRecord {
     var total: Duration { .seconds(reduce(0) { $0 + $1.seconds }) }
 }
 
+private struct WorkoutDetailSummary: View {
+    let record: WorkoutRecord
+
+    var body: some View {
+        let counts = record.setCounts
+        VStack(alignment: .leading, spacing: 12) {
+            summaryRow {
+                if let time = record.workoutTimeText {
+                    WorkoutTimeRow { Text(time) }
+                }
+            } detail: {
+                Text("총 휴식 \(record.rests.total.koreanText)")
+            }
+            summaryRow {
+                Text("총 \(record.rests.count)세트")
+                    .font(.title3.bold())
+            } detail: {
+                Text("본세트 \(counts[.working, default: 0]) · 웜업 \(counts[.warmup, default: 0]) · 미구분 \(counts[.unclassified, default: 0])")
+            }
+        }
+    }
+
+    private func summaryRow<Metric: View, Detail: View>(
+        @ViewBuilder metric: () -> Metric, @ViewBuilder detail: () -> Detail
+    ) -> some View {
+        let main = metric().foregroundStyle(Color.workoutBlue)
+        let info = detail().font(.subheadline).foregroundStyle(.secondary)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                main
+                info
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                main
+                info
+            }
+        }
+    }
+}
+
 private struct RestSummary: View {
     let rests: [RestRecord]
 
@@ -365,11 +401,9 @@ private struct RestList: View {
                 }
                 HStack {
                     Text("\(index + 1)세트")
-                    if let type = rest.setType {
-                        Text(type.title)
-                            .font(.caption.bold())
-                            .foregroundStyle(Color.workoutBlue)
-                    }
+                    Text(rest.effectiveSetType.title)
+                        .font(.caption.bold())
+                        .foregroundStyle(rest.effectiveSetType == .unclassified ? Color.secondary : Color.workoutBlue)
                     Text(rest.startedAt.formatted(WorkoutDate.time))
                         .font(.footnote).foregroundStyle(.secondary)
                     Spacer()
