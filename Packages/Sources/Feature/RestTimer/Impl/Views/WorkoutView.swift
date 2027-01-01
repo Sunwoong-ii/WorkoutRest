@@ -125,9 +125,7 @@ private struct WorkoutClock: View {
     let startedAt: Date?
 
     var body: some View {
-        HStack {
-            Text("총 운동시간").font(.subheadline)
-            Spacer()
+        WorkoutTimeRow {
             if let startedAt {
                 TimelineView(.periodic(from: startedAt, by: 1)) { context in
                     let elapsed = Duration.seconds(max(0, Int(context.date.timeIntervalSince(startedAt))))
@@ -137,9 +135,21 @@ private struct WorkoutClock: View {
                 Text("00:00:00")
             }
         }
-        .font(.title3.bold().monospacedDigit())
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("workout.elapsed")
+    }
+}
+
+private struct WorkoutTimeRow<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("총 운동시간").font(.headline)
+            content().font(.title3.bold().monospacedDigit())
+        }
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

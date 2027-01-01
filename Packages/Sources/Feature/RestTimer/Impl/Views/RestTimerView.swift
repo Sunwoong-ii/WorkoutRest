@@ -77,8 +77,8 @@ public struct RestTimerView: View {
                     .lineLimit(1)
                     .accessibilityLabel(store.displayedTime.koreanText)
                     .accessibilityIdentifier("restTimer.time")
-                if store.isResting {
-                    Text(store.isHeartRateMode ? "목표 \(store.targetBPM) BPM 이하" : "휴식 중")
+                if store.isResting && store.isHeartRateMode {
+                    Text("목표 \(store.targetBPM) BPM 이하")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("restTimer.status")
