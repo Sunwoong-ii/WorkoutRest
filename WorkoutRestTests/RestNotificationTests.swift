@@ -1,9 +1,19 @@
+import AVFoundation
 import Foundation
 import Testing
 import UserNotifications
 @testable import WorkoutRest
 
 struct RestNotificationTests {
+    @Test
+    func 휴식_종료음이_앱에_포함되고_재생_가능한_형식이다() throws {
+        let url = try #require(Bundle.main.url(forResource: "RestEnd", withExtension: "wav"))
+        let audio = try AVAudioFile(forReading: url)
+        let duration = Double(audio.length) / audio.fileFormat.sampleRate
+        #expect((1...1.1).contains(duration))
+        #expect(audio.fileFormat.channelCount == 1)
+    }
+
     @Test
     func 알림에_사용하는_기본_앱_아이콘이_빌드에_포함된다() throws {
         let bundle = Bundle.main

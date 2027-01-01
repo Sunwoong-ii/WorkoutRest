@@ -37,7 +37,15 @@ private func restEndContent() -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     content.title = "휴식 끝"
     content.body = "다음 세트를 시작하세요."
+    #if os(iOS)
+    if Bundle.main.url(forResource: "RestEnd", withExtension: "wav") != nil {
+        content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "RestEnd.wav"))
+    } else {
+        content.sound = .default
+    }
+    #else
     content.sound = .default
+    #endif
     return content
 }
 
