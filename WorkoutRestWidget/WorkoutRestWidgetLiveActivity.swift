@@ -98,11 +98,14 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                 }
             } minimal: {
                 if let rest {
-                    ProgressView(timerInterval: rest, countsDown: true) {
-                        EmptyView()
-                    } currentValueLabel: { EmptyView() }
-                    .progressViewStyle(.circular)
-                    .tint(.cyan)
+                    Text(timerInterval: rest, countsDown: true, showsHours: false)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.cyan)
+                        .id(rest)
                 } else {
                     Image(systemName: "dumbbell.fill")
                 }
