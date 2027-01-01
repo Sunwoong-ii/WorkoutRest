@@ -9,9 +9,10 @@ struct WorkoutRestWidgetLiveActivity: Widget {
             let now = Date.now
             let rest = context.state.activeRest(at: now)
             let number = context.state.visibleSet(at: now)
+            let type = context.state.isWorkingSet ? "본세트" : "웜업"
             VStack(spacing: 5) {
                 HStack(spacing: 6) {
-                    Label("\(number)세트", systemImage: "dumbbell.fill")
+                    Label("\(type) · \(number)세트", systemImage: "dumbbell.fill")
                         .font(.subheadline.bold())
                     if context.attributes.tracksWorkout {
                         Text("총 운동시간").font(.caption2)
@@ -38,7 +39,9 @@ struct WorkoutRestWidgetLiveActivity: Widget {
                     RestPresetButtons(
                         workout: context.attributes.startedAt,
                         seconds: presets,
-                        restStart: rest?.lowerBound
+                        restStart: rest?.lowerBound,
+                        setNumber: number,
+                        isWorkingSet: context.state.isWorkingSet
                     )
                 } else if let rest {
                     NextSetButton(start: rest.lowerBound)
@@ -134,6 +137,8 @@ private struct RestPresetButtons: View {
     let workout: Date
     let seconds: [Int]
     let restStart: Date?
+    let setNumber: Int
+    let isWorkingSet: Bool
 
     var body: some View {
         Grid(horizontalSpacing: 5, verticalSpacing: 5) {
@@ -142,21 +147,32 @@ private struct RestPresetButtons: View {
                 buttons(seconds.dropFirst(4).prefix(3))
                 if let restStart {
                     Button(intent: NextSetIntent(start: restStart)) {
-                        Text("다음세트")
-                            .font(.caption.bold())
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .frame(maxWidth: .infinity, minHeight: 23)
+                        actionLabel("다음세트")
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.blue)
                     .accessibilityLabel("다음 세트로")
                     .accessibilityIdentifier("liveActivity.nextSet")
+                } else {
+                    Button(intent: SetTypeIntent(workout: workout, setNumber: setNumber, working: !isWorkingSet)) {
+                        actionLabel(isWorkingSet ? "웜업으로" : "본세트로")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.blue)
+                    .accessibilityIdentifier("liveActivity.setType")
                 }
             }
         }
         .controlSize(.small)
         .padding(.horizontal, 2)
+    }
+
+    private func actionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.bold())
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 23)
     }
 
     private func buttons(_ values: ArraySlice<Int>) -> some View {

@@ -6,6 +6,8 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
         let rest: ClosedRange<Date>?
         let setNumber: Int
         let presetSeconds: [Int]?
+        private let working: Bool?
+        var isWorkingSet: Bool { working ?? false }
 
         func canSkip(id: String, now: Date) -> Bool {
             guard let rest, now >= rest.lowerBound, now < rest.upperBound else { return false }
@@ -22,7 +24,11 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
             setNumber + (rest != nil && activeRest(at: now) == nil ? 1 : 0)
         }
 
-        init(restStart: Date?, seconds: Int, setNumber: Int = 1, presetSeconds: [Int]? = nil) {
+        init(
+            restStart: Date?, seconds: Int, setNumber: Int = 1,
+            presetSeconds: [Int]? = nil, isWorkingSet: Bool = false
+        ) {
+            working = isWorkingSet
             self.presetSeconds = presetSeconds
             self.setNumber = setNumber
             if let restStart, seconds > 0 {

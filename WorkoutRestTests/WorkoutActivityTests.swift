@@ -38,7 +38,8 @@ struct WorkoutActivityTests {
     func 잠금화면은_저장된_시작시각을_기준으로_남은_시간을_계산한다() throws {
         let start = Date(timeIntervalSince1970: 100)
         let presets = [15, 30, 60, 90, 120, 180, 210]
-        let state = State(restStart: start, seconds: 90, presetSeconds: presets)
+        let state = State(restStart: start, seconds: 90, presetSeconds: presets, isWorkingSet: true)
+        #expect(state.isWorkingSet)
         #expect(state.presetSeconds == presets)
         #expect(state.rest?.upperBound == start.addingTimeInterval(90))
         let data = try JSONEncoder().encode(state)

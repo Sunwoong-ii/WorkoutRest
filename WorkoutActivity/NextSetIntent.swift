@@ -58,3 +58,36 @@ struct RestPresetIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+struct SetTypeHandler: Sendable {
+    let select: @MainActor @Sendable (String, Int, Bool) async -> Void
+}
+
+struct SetTypeIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource { "세트 유형 변경" }
+
+    @Parameter(title: "운동 시작 시각")
+    var workoutID: String
+
+    @Parameter(title: "세트 번호")
+    var setNumber: Int
+
+    @Parameter(title: "본세트로 전환")
+    var working: Bool
+
+    @Dependency private var handler: SetTypeHandler
+
+    init() {}
+
+    init(workout: Date, setNumber: Int, working: Bool) {
+        workoutID = NextSetIntent.identifier(for: workout)
+        self.setNumber = setNumber
+        self.working = working
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await handler.select(workoutID, setNumber, working)
+        return .result()
+    }
+}

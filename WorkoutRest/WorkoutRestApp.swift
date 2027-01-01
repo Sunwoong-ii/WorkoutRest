@@ -80,6 +80,14 @@ struct WorkoutRestApp: App {
             await activities.sync(store.journal).value
         }
         AppDependencyManager.shared.add(dependency: handler)
+        let setType = SetTypeHandler { [store, activities] id, number, working in
+            store.send(.task)
+            guard let start = store.journal.workoutStartedAt ?? store.journal.restingSince,
+                  NextSetIntent.identifier(for: start) == id else { return }
+            await store.send(.selectSetType(working ? .working : .warmup, setNumber: number)).finish()
+            await activities.sync(store.journal).value
+        }
+        AppDependencyManager.shared.add(dependency: setType)
         let presets = RestPresetHandler { [store, activities] id, seconds in
             store.send(.task)
             let journal = store.journal

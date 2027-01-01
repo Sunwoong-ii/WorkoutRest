@@ -36,7 +36,7 @@ final class WorkoutActivityController {
         let seconds = journal.presetSeconds ?? RestMode.fixedPresets.map { Int($0.components.seconds) }
         let state = WorkoutActivityAttributes.ContentState(
             restStart: journal.restingSince, seconds: journal.fixedSeconds, setNumber: journal.rests.count + 1,
-            presetSeconds: seconds
+            presetSeconds: seconds, isWorkingSet: journal.currentSetType == .working
         )
         let content = ActivityContent(state: state, staleDate: state.rest?.upperBound)
         if let current {
