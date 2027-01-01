@@ -79,11 +79,12 @@ public struct WorkoutFeature {
             case let .selectSetType(type, setNumber):
                 // 잠금화면이 먼저 다음 세트를 표시한 경우 이전 유형으로 휴식을 확정한다.
                 if case let .resting(start) = state.timer.status,
-                   !state.timer.isHeartRateMode, setNumber == state.timer.setNumber + 1,
+                   !state.timer.isHeartRateMode,
                    now.timeIntervalSince(start) >= Double(state.timer.fixedDuration.components.seconds) {
+                    guard setNumber == state.timer.setNumber + 1 else { return .none }
                     return .concatenate(.send(.timer(.tick)), .send(action))
                 }
-                guard !state.timer.isResting, state.timer.setNumber == setNumber,
+                guard state.timer.setNumber == setNumber,
                       state.journal.currentSetType != type else { return .none }
                 state.journal.selectedSetType = type
 

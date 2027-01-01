@@ -36,28 +36,14 @@ public struct WorkoutView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("workout.history")
                 }
-                HStack {
-                    WorkoutClock(startedAt: store.journal.workoutStartedAt)
-                    let type = store.journal.currentSetType
-                    Button {
-                        store.send(.selectSetType(type == .warmup ? .working : .warmup, setNumber: store.timer.setNumber))
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(type.title)
-                            if !store.timer.isResting { Image(systemName: "arrow.left.arrow.right") }
-                        }
-                        .font(.subheadline.bold())
-                        .foregroundStyle(Color.workoutBlue)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.workoutBlue.opacity(0.1), in: .capsule)
-                        .frame(minHeight: 44)
+                WorkoutClock(startedAt: store.journal.workoutStartedAt)
+                let type = store.journal.currentSetType
+                RestTimerView(
+                    store: store.scope(state: \.timer, action: \.timer),
+                    setTypeButton: SetTypeButton(title: type.title) {
+                        store.send(.selectSetType(type.next, setNumber: store.timer.setNumber))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(store.timer.isResting)
-                    .accessibilityIdentifier("workout.setType")
-                }
-                RestTimerView(store: store.scope(state: \.timer, action: \.timer))
+                )
                 if store.hasWorkout {
                     VStack(spacing: 14) {
                         HStack {

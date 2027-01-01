@@ -41,6 +41,7 @@ struct WorkoutFeatureTests {
             $0.workoutJournal.save = { saved.setValue($0) }
         }
         let change = WorkoutFeature.Action.selectSetType(.working, setNumber: 2)
+        await store.send(.selectSetType(.working, setNumber: 1))
         await store.send(change)
         await store.receive(.timer(.tick)) {
             $0.timer.elapsed = .seconds(90)
@@ -88,6 +89,10 @@ struct WorkoutFeatureTests {
             }
             $0.restNotification.scheduleRestEnd = { pending.setValue($0) }
         }
+        await store.send(.selectSetType(.working, setNumber: 1)) {
+            $0.journal.selectedSetType = .working
+        }
+        #expect(pending.value == .seconds(20))
         await store.send(.timer(.lockScreenPreset(.seconds(90)))) {
             $0.timer.fixedDuration = .seconds(90)
             $0.timer.status = .resting(startedAt: now.value)
@@ -99,6 +104,7 @@ struct WorkoutFeatureTests {
         }
         await store.finish()
         #expect(pending.value == .seconds(90))
+        #expect(store.state.journal.currentSetType == .working)
         now.setValue(start.addingTimeInterval(30))
         await store.send(.timer(.tick)) { $0.timer.elapsed = .seconds(20) }
         #expect(store.state.timer.remaining == .seconds(70))
@@ -112,7 +118,6 @@ struct WorkoutFeatureTests {
         state.journal.restingSince = start
         state.timer.status = .resting(startedAt: start)
         state.timer.elapsed = .seconds(20)
-        state.journal.selectedSetType = .working
         let now = LockIsolated(start.addingTimeInterval(20))
         let saved = LockIsolated(WorkoutJournal())
         let store = TestStore(initialState: state) {
@@ -132,8 +137,13 @@ struct WorkoutFeatureTests {
             $0.journal.restingSince = now.value
         }
         #expect(saved.value == store.state.journal)
-        await store.send(.selectSetType(.warmup, setNumber: 1))
-        #expect(store.state.timer.remaining == .seconds(90))
+        now.setValue(start.addingTimeInterval(35))
+        await store.send(.timer(.tick)) { $0.timer.elapsed = .seconds(15) }
+        await store.send(.selectSetType(.working, setNumber: 1)) {
+            $0.journal.selectedSetType = .working
+        }
+        #expect(saved.value.currentSetType == .working)
+        #expect(store.state.timer.remaining == .seconds(75))
         now.setValue(start.addingTimeInterval(110))
         await store.send(.timer(.tick)) {
             $0.timer.elapsed = .seconds(90)

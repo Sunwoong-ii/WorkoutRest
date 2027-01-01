@@ -19,7 +19,14 @@ public struct RestTimerView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var timeSize: CGFloat = 72
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let setTypeButton: SetTypeButton?
+
     public init(store: StoreOf<RestTimerFeature>) {
+        self.init(store: store, setTypeButton: nil)
+    }
+
+    init(store: StoreOf<RestTimerFeature>, setTypeButton: SetTypeButton?) {
+        self.setTypeButton = setTypeButton
         self.store = store
     }
 
@@ -33,7 +40,7 @@ public struct RestTimerView: View {
             }
             dial
             if !store.isResting || !store.isHeartRateMode {
-                RestModeGrid(store: store)
+                RestModeGrid(store: store, setTypeButton: setTypeButton)
             }
             if !store.isResting && store.isHeartRateMode { targetBPMMenu }
             if store.isResting || (WorkoutOptions.watchEnabled && store.isHeartRateMode) {
