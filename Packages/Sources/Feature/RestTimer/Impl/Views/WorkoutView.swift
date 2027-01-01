@@ -2,10 +2,6 @@ import ComposableArchitecture
 import Domain
 import SwiftUI
 
-private extension WorkoutSetType {
-    var title: String { self == .warmup ? "웜업" : "본세트" }
-}
-
 public struct WorkoutView: View {
     let store: StoreOf<WorkoutFeature>
     @Environment(\.scenePhase) private var scenePhase

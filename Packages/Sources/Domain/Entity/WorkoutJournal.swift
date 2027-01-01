@@ -8,6 +8,23 @@ public enum WorkoutOptions {
 public enum WorkoutSetType: String, Codable, Sendable {
     case warmup
     case working
+    case unclassified
+
+    public var next: Self {
+        switch self {
+        case .warmup: .working
+        case .working: .unclassified
+        case .unclassified: .warmup
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .warmup: "웜업"
+        case .working: "본세트"
+        case .unclassified: "미구분"
+        }
+    }
 }
 
 public struct RestRecord: Codable, Equatable, Sendable {
@@ -15,6 +32,7 @@ public struct RestRecord: Codable, Equatable, Sendable {
     public let seconds: Int
 
     public let setType: WorkoutSetType?
+    public var effectiveSetType: WorkoutSetType { setType ?? .unclassified }
 
     public init(startedAt: Date, seconds: Int, setType: WorkoutSetType? = nil) {
         self.setType = setType
@@ -30,6 +48,12 @@ public struct WorkoutRecord: Codable, Identifiable, Equatable, Sendable {
     public let memo: String?
     public let endedAt: Date
     public let rests: [RestRecord]
+
+    public var setCounts: [WorkoutSetType: Int] {
+        rests.reduce(into: [:]) { counts, rest in
+            counts[rest.effectiveSetType, default: 0] += 1
+        }
+    }
 
     public init(
         id: UUID, name: String, endedAt: Date, rests: [RestRecord],

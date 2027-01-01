@@ -9,6 +9,25 @@ struct WorkoutFeatureTests {
     private let start = Date(timeIntervalSince1970: 1_000)
 
     @Test
+    func 세트_유형은_웜업_본세트_미구분_순서로_순환한다() {
+        #expect(WorkoutSetType.warmup.next == .working)
+        #expect(WorkoutSetType.working.next == .unclassified)
+        #expect(WorkoutSetType.unclassified.next == .warmup)
+    }
+
+    @Test
+    func 이전_기록과_직접_선택한_미구분을_함께_집계한다() throws {
+        let types: [WorkoutSetType?] = [.working, .warmup, .working, nil, .unclassified]
+        let record = WorkoutRecord(
+            id: UUID(), name: "운동", endedAt: start,
+            rests: types.map { RestRecord(startedAt: start, seconds: 30, setType: $0) }
+        )
+        let restored = try JSONDecoder().decode(WorkoutRecord.self, from: JSONEncoder().encode(record))
+        #expect(restored.setCounts == [.working: 2, .warmup: 1, .unclassified: 2])
+        #expect(restored.setCounts.values.reduce(0, +) == record.rests.count)
+    }
+
+    @Test
     func 휴식_만료_직후_전환하면_이전_세트는_웜업으로_남는다() async {
         var state = WorkoutFeature.State()
         state.timer.status = .resting(startedAt: start)
