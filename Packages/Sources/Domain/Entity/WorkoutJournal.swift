@@ -5,11 +5,19 @@ public enum WorkoutOptions {
     public static let watchEnabled = false
 }
 
+public enum WorkoutSetType: String, Codable, Sendable {
+    case warmup
+    case working
+}
+
 public struct RestRecord: Codable, Equatable, Sendable {
     public let startedAt: Date
     public let seconds: Int
 
-    public init(startedAt: Date, seconds: Int) {
+    public let setType: WorkoutSetType?
+
+    public init(startedAt: Date, seconds: Int, setType: WorkoutSetType? = nil) {
+        self.setType = setType
         self.startedAt = startedAt
         self.seconds = seconds
     }
@@ -41,6 +49,8 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     // 기존 기록에는 이 키가 없다. nil이면 기본 시간 목록을 사용한다.
     public var presetSeconds: [Int]?
     public var fixedSeconds = 90
+    public var selectedSetType: WorkoutSetType?
+    public var currentSetType: WorkoutSetType { selectedSetType ?? .warmup }
     public var workoutStartedAt: Date?
     public var restingSince: Date?
     /// 시간을 다시 선택해도 실제로 쉰 시간은 같은 세트에 합산한다.

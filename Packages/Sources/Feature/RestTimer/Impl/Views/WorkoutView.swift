@@ -2,6 +2,10 @@ import ComposableArchitecture
 import Domain
 import SwiftUI
 
+private extension WorkoutSetType {
+    var title: String { self == .warmup ? "웜업" : "본세트" }
+}
+
 public struct WorkoutView: View {
     let store: StoreOf<WorkoutFeature>
     @Environment(\.scenePhase) private var scenePhase
@@ -36,7 +40,27 @@ public struct WorkoutView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("workout.history")
                 }
-                WorkoutClock(startedAt: store.journal.workoutStartedAt)
+                HStack {
+                    WorkoutClock(startedAt: store.journal.workoutStartedAt)
+                    let type = store.journal.currentSetType
+                    Button {
+                        store.send(.selectSetType(type == .warmup ? .working : .warmup, setNumber: store.timer.setNumber))
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(type.title)
+                            if !store.timer.isResting { Image(systemName: "arrow.left.arrow.right") }
+                        }
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Color.workoutBlue)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.workoutBlue.opacity(0.1), in: .capsule)
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.timer.isResting)
+                    .accessibilityIdentifier("workout.setType")
+                }
                 RestTimerView(store: store.scope(state: \.timer, action: \.timer))
                 if store.hasWorkout {
                     VStack(spacing: 14) {
@@ -359,6 +383,11 @@ private struct RestList: View {
                 }
                 HStack {
                     Text("\(index + 1)세트")
+                    if let type = rest.setType {
+                        Text(type.title)
+                            .font(.caption.bold())
+                            .foregroundStyle(Color.workoutBlue)
+                    }
                     Text(rest.startedAt.formatted(WorkoutDate.time))
                         .font(.footnote).foregroundStyle(.secondary)
                     Spacer()

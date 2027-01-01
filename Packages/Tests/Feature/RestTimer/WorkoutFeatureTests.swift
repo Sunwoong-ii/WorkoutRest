@@ -9,6 +9,45 @@ struct WorkoutFeatureTests {
     private let start = Date(timeIntervalSince1970: 1_000)
 
     @Test
+    func 휴식_만료_직후_전환하면_이전_세트는_웜업으로_남는다() async {
+        var state = WorkoutFeature.State()
+        state.timer.status = .resting(startedAt: start)
+        state.journal.workoutStartedAt = start
+        state.journal.restingSince = start
+        let saved = LockIsolated(WorkoutJournal())
+        let store = TestStore(initialState: state) {
+            WorkoutFeature()
+        } withDependencies: {
+            $0.date = .constant(self.start.addingTimeInterval(90))
+            $0.workoutJournal.save = { saved.setValue($0) }
+        }
+        let change = WorkoutFeature.Action.selectSetType(.working, setNumber: 2)
+        await store.send(change)
+        await store.receive(.timer(.tick)) {
+            $0.timer.elapsed = .seconds(90)
+            $0.timer.status = .finished
+            $0.timer.setNumber = 2
+            $0.journal.restingSince = nil
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 90, setType: .warmup)]
+        }
+        await store.receive(change) { $0.journal.selectedSetType = .working }
+        await store.send(.selectSetType(.warmup, setNumber: 1))
+        await store.send(change)
+        #expect(saved.value.currentSetType == .working)
+        await store.send(.discardWorkout) {
+            $0.clearWorkout()
+        }
+        #expect(saved.value.currentSetType == .warmup)
+    }
+
+    @Test
+    func 기존_세트에는_유형을_임의로_붙이지_않는다() throws {
+        let data = Data(#"{"startedAt":123,"seconds":30}"#.utf8)
+        let record = try JSONDecoder().decode(RestRecord.self, from: data)
+        #expect(record.setType == nil)
+    }
+
+    @Test
     func 잠금화면에서_30초를_90초로_재설정하면_기존_알림부터_해제한다() async {
         var state = WorkoutFeature.State()
         state.timer.fixedDuration = .seconds(30)
@@ -54,6 +93,7 @@ struct WorkoutFeatureTests {
         state.journal.restingSince = start
         state.timer.status = .resting(startedAt: start)
         state.timer.elapsed = .seconds(20)
+        state.journal.selectedSetType = .working
         let now = LockIsolated(start.addingTimeInterval(20))
         let saved = LockIsolated(WorkoutJournal())
         let store = TestStore(initialState: state) {
@@ -73,6 +113,7 @@ struct WorkoutFeatureTests {
             $0.journal.restingSince = now.value
         }
         #expect(saved.value == store.state.journal)
+        await store.send(.selectSetType(.warmup, setNumber: 1))
         #expect(store.state.timer.remaining == .seconds(90))
         now.setValue(start.addingTimeInterval(110))
         await store.send(.timer(.tick)) {
@@ -81,7 +122,7 @@ struct WorkoutFeatureTests {
             $0.timer.setNumber = 2
             $0.journal.restingSince = nil
             $0.journal.originalRestStart = nil
-            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 110)]
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 110, setType: .working)]
         }
     }
 
@@ -138,7 +179,7 @@ struct WorkoutFeatureTests {
         }
         let end = next.addingTimeInterval(25)
         now.setValue(end)
-        let rest = RestRecord(startedAt: next, seconds: 25)
+        let rest = RestRecord(startedAt: next, seconds: 25, setType: .warmup)
         await restored.send(.timer(.skipRest)) {
             $0.timer.elapsed = .seconds(25)
             $0.timer.status = .finished
@@ -222,7 +263,7 @@ struct WorkoutFeatureTests {
             $0.timer.status = .finished
             $0.timer.setNumber = 2
             $0.journal.restingSince = nil
-            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 42)]
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 42, setType: .warmup)]
         }
         await store.send(.timer(.tick))
         await store.send(.task)
@@ -254,7 +295,7 @@ struct WorkoutFeatureTests {
             $0.timer.status = .finished
             $0.timer.setNumber = 2
             $0.journal.restingSince = nil
-            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 9)]
+            $0.journal.rests = [RestRecord(startedAt: self.start, seconds: 9, setType: .warmup)]
         }
         await store.finish()
         #expect(store.state.timer.displayedTime == .zero)

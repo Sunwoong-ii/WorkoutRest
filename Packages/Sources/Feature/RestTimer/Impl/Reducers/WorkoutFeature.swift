@@ -17,6 +17,7 @@ public struct WorkoutFeature {
         var hasWorkout: Bool { journal.workoutStartedAt != nil || !journal.rests.isEmpty }
 
         mutating func clearWorkout() {
+            journal.selectedSetType = nil
             journal.workoutStartedAt = nil
             journal.restingSince = nil
             journal.originalRestStart = nil
@@ -33,6 +34,7 @@ public struct WorkoutFeature {
         case task
         case timer(RestTimerFeature.Action)
         case endWorkout(String, memo: String = "")
+        case selectSetType(WorkoutSetType, setNumber: Int)
         case discardWorkout
         case deleteWorkout(UUID)
         case dismissError
@@ -74,6 +76,17 @@ public struct WorkoutFeature {
                 }
                 return .none
 
+            case let .selectSetType(type, setNumber):
+                // 잠금화면이 먼저 다음 세트를 표시한 경우 이전 유형으로 휴식을 확정한다.
+                if case let .resting(start) = state.timer.status,
+                   !state.timer.isHeartRateMode, setNumber == state.timer.setNumber + 1,
+                   now.timeIntervalSince(start) >= Double(state.timer.fixedDuration.components.seconds) {
+                    return .concatenate(.send(.timer(.tick)), .send(action))
+                }
+                guard !state.timer.isResting, state.timer.setNumber == setNumber,
+                      state.journal.currentSetType != type else { return .none }
+                state.journal.selectedSetType = type
+
             case .timer(.editPreset), .timer(.resetPresets):
                 let seconds = state.timer.presets.map { Int($0.components.seconds) }
                 let custom = state.timer.presets == RestMode.fixedPresets ? nil : seconds
@@ -108,7 +121,9 @@ public struct WorkoutFeature {
                         let start = state.journal.restingSince ?? now.addingTimeInterval(-Double(seconds))
                         let original = state.journal.originalRestStart ?? start
                         let priorSeconds = max(0, Int(start.timeIntervalSince(original)))
-                        state.journal.rests.append(RestRecord(startedAt: original, seconds: priorSeconds + seconds))
+                        state.journal.rests.append(RestRecord(
+                            startedAt: original, seconds: priorSeconds + seconds, setType: previous.currentSetType
+                        ))
                     }
                     state.journal.restingSince = nil
                     state.journal.originalRestStart = nil
