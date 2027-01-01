@@ -211,6 +211,20 @@ private struct WorkoutSummary: View {
     }
 }
 
+private extension WorkoutRecord {
+    var workoutTimeText: String? {
+        guard let startedAt else { return nil }
+        let elapsed = Duration.seconds(max(0, Int(endedAt.timeIntervalSince(startedAt))))
+        return elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
+    }
+
+    var historySummary: String {
+        let sets = "\(rests.count)세트"
+        guard let workoutTimeText else { return sets }
+        return "\(sets) · 총 운동시간 \(workoutTimeText)"
+    }
+}
+
 private struct WorkoutHistory: View {
     @State private var selectedDay: Date?
     let store: StoreOf<WorkoutFeature>
@@ -237,7 +251,7 @@ private struct WorkoutHistory: View {
                                 Text(record.name).font(.headline)
                                 Text(record.displayDate.formatted(WorkoutDate.dateTime))
                                     .font(.subheadline).foregroundStyle(.secondary)
-                                Text("\(record.rests.count)세트 · 총 휴식 \(record.rests.total.koreanText)")
+                                Text(record.historySummary)
                                     .font(.subheadline.weight(.medium))
                             }
                             .padding(.vertical, 6)
