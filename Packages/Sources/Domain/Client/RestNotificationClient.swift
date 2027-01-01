@@ -4,6 +4,8 @@ import DependenciesMacros
 /// 휴식이 끝났음을 로컬 알림으로 알리는 계약. 실제 구현은 Data에 있다.
 @DependencyClient
 public struct RestNotificationClient: Sendable {
+    public static let identifier = "rest-end"
+
     /// 알림 권한을 요청한다. 허용되면 true.
     public var requestAuthorization: @Sendable () async throws -> Bool
     /// `after` 뒤에 휴식 종료 알림을 예약한다. 이미 예약된 알림은 바꾼다.

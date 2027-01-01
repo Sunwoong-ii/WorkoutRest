@@ -1,6 +1,9 @@
 import ComposableArchitecture
 import Domain
 import Foundation
+import OSLog
+
+private let notificationLog = Logger(subsystem: "com.woong.WorkoutRest", category: "RestNotification")
 
 /// 세트 사이 휴식 타이머.
 @Reducer
@@ -276,17 +279,24 @@ public struct RestTimerFeature {
                 await restNotification.cancelRestEnd()
                 try Task.checkCancellation()
             }
-            guard try await restNotification.requestAuthorization() else { return }
+            guard try await restNotification.requestAuthorization() else {
+                notificationLog.notice("알림 권한이 없어 예약하지 않음")
+                return
+            }
             guard case let .fixed(duration) = mode else { return }
             let endsAt = startedAt.addingTimeInterval(duration.timeInterval)
             // 권한 창이 떠 있는 동안 정지했으면 예약하지 않는다.
             try Task.checkCancellation()
             // 권한 창에 응답하는 동안 흐른 시간을 빼서 화면 타이머와 같은 시각에 울리게 한다.
             let remaining = endsAt.timeIntervalSince(date.now)
-            guard remaining > 0 else { return }
+            guard remaining > 0 else {
+                notificationLog.notice("권한 확인 중 휴식 종료 시각이 지나 예약하지 않음")
+                return
+            }
             try await restNotification.scheduleRestEnd(after: .seconds(remaining))
-        } catch: { _, _ in
-            // 알림을 예약하지 못해도 화면의 타이머는 그대로 동작한다.
+        } catch: { error, _ in
+            if error is CancellationError { return }
+            notificationLog.error("권한 확인 또는 알림 예약 실패: \(String(describing: error), privacy: .private) 코드=\((error as NSError).code)")
         }
         .cancellable(id: CancelID.notification, cancelInFlight: true)
     }
@@ -295,8 +305,8 @@ public struct RestTimerFeature {
     private func notifyRestEndNow() -> Effect<Action> {
         .run { [restNotification] _ in
             try await restNotification.notifyRestEnd()
-        } catch: { _, _ in
-            // 알림을 보내지 못해도 화면의 휴식 완료 상태는 그대로 보인다.
+        } catch: { error, _ in
+            notificationLog.error("즉시 알림 실패 코드=\((error as NSError).code)")
         }
     }
 }

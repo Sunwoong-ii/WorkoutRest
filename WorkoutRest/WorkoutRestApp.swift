@@ -10,19 +10,45 @@ import ComposableArchitecture
 import Data
 import Domain
 import RestTimerFeatureImpl
+import OSLog
 import SwiftUI
 import UserNotifications
 
 final class RestNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    private nonisolated static let log = Logger(subsystem: "com.woong.WorkoutRest", category: "RestNotification")
+
     nonisolated static func presentation(for identifier: String) -> UNNotificationPresentationOptions {
-        identifier == "rest-end" ? [.banner, .list, .sound] : []
+        identifier == RestNotificationClient.identifier ? [.banner, .list, .sound] : []
     }
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        Self.presentation(for: notification.request.identifier)
+        let options = Self.presentation(for: notification.request.identifier)
+        if !options.isEmpty {
+            let token = notification.request.content.userInfo["event"] as? String ?? "-"
+            Self.log.notice("포그라운드 수신 id=\(token, privacy: .public) 배너·목록·소리 요청")
+        }
+        return options
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let request = response.notification.request
+        guard request.identifier == RestNotificationClient.identifier else { return }
+        let token = request.content.userInfo["event"] as? String ?? "-"
+        Self.log.notice("사용자가 알림에 응답 id=\(token, privacy: .public)")
+    }
+
+    nonisolated static func checkDelivered() async {
+        let notifications = await UNUserNotificationCenter.current().deliveredNotifications()
+        for notification in notifications where notification.request.identifier == RestNotificationClient.identifier {
+            let token = notification.request.content.userInfo["event"] as? String ?? "-"
+            log.notice("앱 활성화 시 알림센터에 남아 있음 id=\(token, privacy: .public) 전달 시각=\(notification.date.timeIntervalSince1970)")
+        }
     }
 }
 
@@ -75,6 +101,9 @@ struct WorkoutRestApp: App {
             WorkoutView(store: store)
                 .onChange(of: store.journal) { _, journal in
                     activities.sync(journal)
+                }
+                .task(id: scenePhase) {
+                    if scenePhase == .active { await RestNotificationDelegate.checkDelivered() }
                 }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active {
