@@ -288,20 +288,22 @@ private struct WorkoutDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(record.displayDate.formatted(WorkoutDate.dateTime))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if let start = record.startedAt {
-                    let elapsed = Duration.seconds(max(0, Int(record.endedAt.timeIntervalSince(start))))
-                    LabeledContent("총 운동시간", value: elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))))
-                        .monospacedDigit()
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                if let time = record.workoutTimeText {
+                    WorkoutTimeRow { Text(time) }
                 }
+                RestSummary(rests: record.rests)
                 if let memo = record.memo {
+                    Divider()
                     VStack(alignment: .leading, spacing: 8) {
                         Text("메모").font(.headline)
                         Text(memo).textSelection(.enabled)
                     }
                 }
-                RestList(rests: record.rests)
+                if !record.rests.isEmpty {
+                    RestList(rests: record.rests, showsSummary: false)
+                }
             }
             .padding()
         }
@@ -328,20 +330,33 @@ private extension Array where Element == RestRecord {
     var total: Duration { .seconds(reduce(0) { $0 + $1.seconds }) }
 }
 
-private struct RestList: View {
+private struct RestSummary: View {
     let rests: [RestRecord]
 
     var body: some View {
+        HStack {
+            Text("\(rests.count)세트 완료")
+            Spacer()
+            Text("총 휴식 \(rests.total.koreanText)")
+        }
+        .font(.subheadline.bold())
+        .foregroundStyle(Color.workoutBlue)
+    }
+}
+
+private struct RestList: View {
+    let rests: [RestRecord]
+    var showsSummary = true
+
+    var body: some View {
         VStack(spacing: 16) {
-            HStack {
-                Text("\(rests.count)세트 완료")
-                Spacer()
-                Text("총 휴식 \(rests.total.koreanText)")
+            if showsSummary {
+                RestSummary(rests: rests)
             }
-            .font(.subheadline.bold())
-            .foregroundStyle(Color.workoutBlue)
             ForEach(rests.enumerated().reversed(), id: \.element.startedAt) { index, rest in
-                Divider()
+                if showsSummary || index != rests.count - 1 {
+                    Divider()
+                }
                 HStack {
                     Text("\(index + 1)세트")
                     Text(rest.startedAt.formatted(WorkoutDate.time))
