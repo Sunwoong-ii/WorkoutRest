@@ -13,12 +13,16 @@ import RestTimerFeatureImpl
 import SwiftUI
 import UserNotifications
 
-private final class RestNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+final class RestNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    nonisolated static func presentation(for identifier: String) -> UNNotificationPresentationOptions {
+        identifier == "rest-end" ? [.banner, .list, .sound] : []
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        notification.request.identifier == "rest-end" ? [.sound] : []
+        Self.presentation(for: notification.request.identifier)
     }
 }
 
